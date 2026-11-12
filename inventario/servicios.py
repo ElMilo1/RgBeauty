@@ -1,0 +1,111 @@
+"""
+Lógica de negocio portada desde crud.py.
+
+Cada operación se ejecuta dentro de una transacción para que el producto y su
+registro de auditoría se guarden juntos (o no se guarde ninguno).
+"""
+
+from django.db import transaction
+
+from .models import AuditoriaEdicion, AuditoriaRegistro, Producto, Usuario, hoy
+from .sesion import hashear_contrasena
+
+
+def sincronizar_bloqueos():
+    """Mantiene esta_bloqueado al día cuando una fecha de vencimiento ya pasó."""
+    Producto.objects.vencidos().filter(esta_bloqueado=False).update(esta_bloqueado=True)
+    Producto.objects.vigentes().filter(esta_bloqueado=True).update(esta_bloqueado=False)
+
+
+def agregar_usuario(nombre, email, contrasena, rol):
+    return Usuario.objects.create(
+        nombre=nombre.strip(),
+        email=email.strip().lower(),
+        contrasena=hashear_contrasena(contrasena),
+        rol=rol,
+    )
+
+
+@transaction.atomic
+def agregar_producto(nombre, marca, descripcion, stock, fecha_vencimiento, usuario):
+    producto = Producto.objects.create(
+        nombre=nombre,
+        marca=marca,
+        descripcion=descripcion,
+        stock_actual=stock,
+        fecha_vencimiento=fecha_vencimiento,
+        # Bloqueo únicamente si la fecha actual sobrepasa la de vencimiento
+        esta_bloqueado=fecha_vencimiento < hoy(),
+    )
+    AuditoriaRegistro.objects.create(
+        cantidad_registrada=stock,
+        fecha_registro=hoy(),
+        observacion="Registro inicial",
+        usuario=usuario,
+        producto=producto,
+    )
+    return producto
+
+
+@transaction.atomic
+def editar_producto(producto, nombre, marca, descripcion, usuario):
+    """Edita los datos del producto. La fecha de vencimiento no se modifica."""
+    producto.nombre = nombre
+    producto.marca = marca
+    producto.descripcion = descripcion
+    producto.esta_bloqueado = producto.vencido
+    producto.save(update_fields=["nombre", "marca", "descripcion", "esta_bloqueado"])
+    AuditoriaEdicion.objects.create(
+        cantidad_ajustada=0,
+        fecha_ajuste=hoy(),
+        motivo="Edición de datos",
+        producto=producto,
+        usuario=usuario,
+    )
+    return producto
+
+
+class AjusteNoPermitido(Exception):
+    pass
+
+
+@transaction.atomic
+def ajustar_stock(producto_id, variacion, motivo, usuario):
+    """Suma o resta unidades y deja constancia en Auditoria_edicion."""
+    producto = Producto.objects.select_for_update().get(id=producto_id)
+    if producto.vencido:
+        raise AjusteNoPermitido("Los productos vencidos no permiten ajustes de stock.")
+    nuevo_stock = producto.stock_actual + variacion
+    if nuevo_stock < 0:
+        raise AjusteNoPermitido(
+            f"No puedes restar más de las {producto.stock_actual} unidades disponibles."
+        )
+    producto.stock_actual = nuevo_stock
+    producto.esta_bloqueado = False
+    producto.save(update_fields=["stock_actual", "esta_bloqueado"])
+    AuditoriaEdicion.objects.create(
+        cantidad_ajustada=variacion,
+        fecha_ajuste=hoy(),
+        motivo=motivo,
+        producto=producto,
+        usuario=usuario,
+    )
+    return producto
+
+
+def eliminar_producto(producto):
+    """Eliminación física. Las auditorías quedan con el producto en NULL (ON DELETE SET NULL)."""
+    producto.delete()
+
+
+def movimientos_de(producto):
+    """Historial de ajustes con el stock antes y después de cada movimiento."""
+    ajustes = list(
+        producto.ediciones.exclude(cantidad_ajustada=0).select_related("usuario")
+    )
+    despues = producto.stock_actual
+    for mov in ajustes:  # del más reciente al más antiguo
+        mov.stock_despues = despues
+        mov.stock_antes = despues - mov.cantidad_ajustada
+        despues = mov.stock_antes
+    return ajustes

@@ -1,0 +1,7 @@
+{% load rg %}<div class="{{ clase|default:'' }}">
+  <label class="form-label" for="{{ campo.auto_id }}">{{ campo.label }}{% if campo.field.required %} *{% endif %}</label>
+  {{ campo|widget }}
+  {% if campo.errors %}
+    <div class="invalid-feedback d-flex gap-1" id="{{ campo.auto_id }}_error"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><span>{{ campo.errors.0 }}</span></div>
+  {% elif ayuda %}<div class="form-text">{{ ayuda }}</div>{% endif %}
+</div>

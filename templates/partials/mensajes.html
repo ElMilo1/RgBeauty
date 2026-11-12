@@ -1,0 +1,17 @@
+{% if messages %}
+<div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index:1090">
+  {% for m in messages %}
+  <div class="toast align-items-center shadow-sm
+       {% if m.tags == 'error' %}rg-aviso-error{% elif m.tags == 'warning' %}rg-aviso-alerta{% else %}rg-aviso-exito{% endif %}"
+       role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}" aria-live="polite" aria-atomic="true">
+    <div class="d-flex">
+      <div class="toast-body d-flex gap-2 align-items-start">
+        <i class="bi {% if m.tags == 'error' %}bi-x-circle{% elif m.tags == 'warning' %}bi-exclamation-triangle{% else %}bi-check-circle{% endif %}" aria-hidden="true"></i>
+        <span>{{ m }}</span>
+      </div>
+      <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="Cerrar"></button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

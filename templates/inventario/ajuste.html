@@ -1,0 +1,151 @@
+{% extends "app.html" %}
+{% load rg static %}
+{% block titulo %}Ajuste de stock{% endblock %}
+{% block miga %}Ajuste de stock{% endblock %}
+{% block contenido %}
+<a href="{% url 'inventario:catalogo' %}" class="rg-link small d-inline-flex align-items-center gap-2 mb-3"><i class="bi bi-arrow-left"></i> Volver al catálogo</a>
+<h1 class="rg-titulo">Ajuste manual de stock</h1>
+<p class="text-secondary mb-4">Registra entradas y salidas con un motivo y trazabilidad.</p>
+
+<div class="row g-4">
+  <div class="col-12 col-xl-8">
+    <form method="post" class="rg-card" id="formAjuste" novalidate>
+      {% csrf_token %}
+      <div class="rg-card-header">
+        <h2 class="h2-card" style="font-size:1.05rem">Nuevo movimiento</h2>
+        <p class="small-xs text-secondary mt-2 mb-0">Los campos con * son obligatorios.</p>
+      </div>
+      <div class="rg-card-body">
+        {% for e in form.non_field_errors %}
+          <div class="rg-alerta mb-3" role="alert"><i class="bi bi-lock"></i><div>{{ e }}</div></div>
+        {% endfor %}
+
+        {# Producto #}
+        <div class="mb-4">
+          <label class="form-label" for="{{ form.producto.auto_id }}">Producto *</label>
+          {{ form.producto|widget }}
+          {% if form.producto.errors %}<div class="invalid-feedback d-block" id="{{ form.producto.auto_id }}_error">{{ form.producto.errors.0 }}</div>{% endif %}
+          <div class="d-flex justify-content-between align-items-center mt-2" id="infoProducto" {% if not seleccionado %}hidden{% endif %}>
+            <span class="small-xs text-secondary">Vence: <span data-vence>{{ seleccionado.fecha_vencimiento|fecha_corta }}</span></span>
+            <span class="badge rg-badge rg-badge-warning" data-badge-bajo {% if not seleccionado.stock_bajo %}hidden{% endif %}><span class="rg-dot"></span> Stock bajo</span>
+          </div>
+        </div>
+
+        {# Tipo #}
+        <fieldset class="mb-4">
+          <legend class="form-label fs-6" style="font-size:.8125rem!important">Tipo de ajuste *</legend>
+          <div class="rg-opciones" style="grid-template-columns:1fr 1fr">
+            {% for valor, etiqueta in form.fields.tipo.choices %}
+            <div class="rg-opcion">
+              <input type="radio" name="tipo" id="tipo_{{ valor }}" value="{{ valor }}" {% if form.tipo.value == valor %}checked{% endif %}>
+              <label for="tipo_{{ valor }}">
+                <i class="bi {% if valor == 'sumar' %}bi-plus-lg{% else %}bi-dash-lg{% endif %}" aria-hidden="true"></i> {{ etiqueta }}
+                <i class="bi bi-check-circle rg-check" aria-hidden="true"></i>
+              </label>
+            </div>
+            {% endfor %}
+          </div>
+          {% if form.tipo.errors %}<div class="invalid-feedback d-block">{{ form.tipo.errors.0 }}</div>{% endif %}
+        </fieldset>
+
+        {# Cantidad #}
+        <div class="mb-4">
+          <label class="form-label" for="{{ form.cantidad.auto_id }}">Cantidad *</label>
+          {{ form.cantidad|widget }}
+          {% if form.cantidad.errors %}<div class="invalid-feedback d-block" id="{{ form.cantidad.auto_id }}_error">{{ form.cantidad.errors.0 }}</div>
+          {% else %}<div class="form-text" id="ayudaCantidad" aria-live="polite">Indica cuántas unidades entran o salen.</div>{% endif %}
+        </div>
+
+        {# Motivo #}
+        <fieldset>
+          <legend class="form-label" style="font-size:.8125rem">Motivo *</legend>
+          <div class="rg-opciones" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
+            {% for valor, etiqueta in form.fields.motivo.choices %}
+            <div class="rg-opcion">
+              <input type="radio" name="motivo" id="motivo_{{ forloop.counter }}" value="{{ valor }}" {% if form.motivo.value == valor %}checked{% endif %}>
+              <label for="motivo_{{ forloop.counter }}" class="fw-normal"><span class="rg-radio" aria-hidden="true"></span> {{ etiqueta }}</label>
+            </div>
+            {% endfor %}
+          </div>
+          {% if form.motivo.errors %}<div class="invalid-feedback d-block">{{ form.motivo.errors.0 }}</div>
+          {% else %}<div class="form-text">El motivo es obligatorio y quedará en la auditoría.</div>{% endif %}
+        </fieldset>
+      </div>
+      <div class="rg-card-footer">
+        <p class="small-xs text-secondary mb-3">Se registrará a nombre de {{ usuario.nombre }}.<br>Este movimiento todavía no se ha aplicado.</p>
+        <div class="d-flex justify-content-end gap-2">
+          <a href="{% url 'inventario:catalogo' %}" class="btn btn-outline-secondary">Cancelar</a>
+          <button type="submit" class="btn btn-primary">Confirmar ajuste</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-12 col-xl-4 d-flex flex-column gap-3">
+    <aside class="rg-card rg-card-rosa rg-card-body" aria-live="polite" id="vistaPrevia">
+      <p class="mb-3"><i class="bi bi-receipt me-2" style="color:var(--rg-rosa-oscuro)"></i>Vista previa del ajuste</p>
+      <div data-vacio class="small-xs text-secondary" {% if seleccionado %}hidden{% endif %}>Selecciona un producto para ver cómo quedará su stock.</div>
+      <div data-lleno {% if not seleccionado %}hidden{% endif %}>
+        <div class="d-flex justify-content-between small mb-2"><span class="text-secondary">Stock actual</span><strong data-actual>{{ seleccionado.stock_actual|default:0|unidades }}</strong></div>
+        <div class="d-flex justify-content-between small pb-3 border-bottom" style="border-color:var(--rg-rosa-borde)!important">
+          <span class="text-secondary" data-motivo>Movimiento</span><strong data-variacion>—</strong></div>
+        <p class="small-xs fw-semibold mt-3 mb-1">Stock resultante</p>
+        <div class="d-flex align-items-baseline gap-2"><span style="font-size:2.2rem;font-weight:500" data-resultado>{{ seleccionado.stock_actual|default:0 }}</span><span class="small-xs text-secondary">unidades</span></div>
+        <div class="mt-2" data-estado></div>
+        <p class="small-xs text-secondary mt-3 mb-0">Vista previa · Sin aplicar.<br>El catálogo sigue mostrando <span data-actual-2>{{ seleccionado.stock_actual|default:0|unidades }}</span> hasta confirmar.</p>
+      </div>
+    </aside>
+
+    {% if vencidos %}
+    <aside class="rg-card rg-card-body">
+      <p class="mb-2" style="color:var(--rg-peligro)"><i class="bi bi-lock me-2"></i>Vencidos no ajustables</p>
+      <p class="small-xs text-secondary mb-2">No disponibles en la selección de producto:</p>
+      <ul class="list-unstyled d-grid gap-2 small-xs mb-0" style="color:var(--rg-peligro)">
+        {% for p in vencidos %}<li><i class="bi bi-lock me-2"></i>{{ p.nombre }}</li>{% endfor %}
+      </ul>
+    </aside>
+    {% endif %}
+  </div>
+</div>
+
+<section class="rg-card mt-4 overflow-hidden" aria-labelledby="tAuditoria">
+  <div class="p-3 p-lg-4">
+    <h2 id="tAuditoria" class="h2-card" style="font-size:1.05rem">Registro de auditoría</h2>
+    <p class="small-xs text-secondary mt-2 mb-0">
+      {% if seleccionado %}{{ seleccionado.nombre }} · {{ seleccionado.marca }} · {{ movimientos|length }} movimiento{{ movimientos|length|pluralize }} confirmado{{ movimientos|length|pluralize }}
+      {% else %}Selecciona un producto para ver su historial de movimientos.{% endif %}
+    </p>
+  </div>
+  {% if movimientos %}
+  <div class="table-responsive">
+    <table class="table rg-tabla">
+      <thead><tr><th scope="col">Fecha</th><th scope="col">Usuario</th><th scope="col">Cambio</th><th scope="col">Motivo</th></tr></thead>
+      <tbody>
+      {% for m in movimientos %}
+        <tr>
+          <td class="fw-semibold text-nowrap">{{ m.fecha_ajuste|fecha_corta }}</td>
+          <td>{{ m.usuario.nombre|default:"—" }}</td>
+          <td class="text-nowrap">
+            <div style="font-size:.95rem;{% if m.cantidad_ajustada > 0 %}color:var(--rg-exito){% endif %}">
+              {% if m.cantidad_ajustada > 0 %}+{{ m.cantidad_ajustada|unidades }}{% else %}−{{ m.cantidad_ajustada|absoluto|unidades }}{% endif %}
+            </div>
+            <div class="small-xs text-secondary">{{ m.stock_antes }} → {{ m.stock_despues|unidades }}</div>
+          </td>
+          <td><span class="badge rg-badge rg-badge-motivo">{{ m.motivo }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="px-3 px-lg-4 py-3 border-top small-xs text-secondary bg-light">Mostrando {{ movimientos|length }} movimiento{{ movimientos|length|pluralize }} · Más recientes primero</div>
+  {% elif seleccionado %}
+  <div class="px-4 pb-4 small text-secondary">Este producto todavía no tiene ajustes registrados.</div>
+  {% endif %}
+</section>
+
+{{ productos_js|json_script:"datosProductos" }}
+{% endblock %}
+{% block scripts %}
+<script>window.RG_STOCK_CRITICO = {{ stock_critico }};</script>
+<script src="{% static 'js/ajuste.js' %}"></script>
+{% endblock %}

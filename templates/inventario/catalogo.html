@@ -1,0 +1,150 @@
+{% extends "app.html" %}
+{% load rg %}
+{% block titulo %}Catálogo{% endblock %}
+{% block miga %}Catálogo{% endblock %}
+{% block contenido %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+  <div>
+    <h1 class="rg-titulo">Catálogo de productos</h1>
+    <p class="text-secondary mb-0">{{ total_productos }} producto{{ total_productos|pluralize }} · {{ total_unidades|unidades }} en inventario</p>
+  </div>
+  <a href="{% url 'inventario:registrar' %}" class="btn btn-primary">+ Registrar Producto</a>
+</div>
+
+{% if vencidos_total %}
+<div class="rg-alerta mb-4" role="status">
+  <i class="bi bi-lock" aria-hidden="true"></i>
+  <div><strong class="d-block mb-1">{{ vencidos_total }} producto{{ vencidos_total|pluralize }} vencido{{ vencidos_total|pluralize }} · Ajustes bloqueados</strong>
+    Retira estos productos de uso. Las fechas se evalúan al {{ hoy|fecha_corta }}.</div>
+</div>
+{% endif %}
+
+<form method="get" class="row g-2 mb-3" role="search">
+  <input type="hidden" name="estado" value="{{ estado }}">
+  <div class="col-12 col-md">
+    <label class="visually-hidden" for="buscar">Buscar producto</label>
+    <div class="input-icon izq">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search" id="buscar" name="q" value="{{ q }}" class="form-control" placeholder="Buscar por nombre, marca o código de producto">
+    </div>
+  </div>
+  <div class="col-12 col-md-auto" style="min-width:220px">
+    <label class="visually-hidden" for="filtroMarca">Marca</label>
+    <select id="filtroMarca" name="marca" class="form-select" onchange="this.form.submit()">
+      <option value="">Todas las marcas</option>
+      {% for m in marcas %}<option value="{{ m }}" {% if m == marca %}selected{% endif %}>{{ m }}</option>{% endfor %}
+    </select>
+  </div>
+  <noscript><div class="col-auto"><button class="btn btn-outline-secondary">Filtrar</button></div></noscript>
+</form>
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  {% for clave, etiqueta in filtros %}
+    <a href="{% url_con estado=clave %}" class="rg-chip {% if estado == clave %}active{% endif %}" {% if estado == clave %}aria-current="true"{% endif %}>
+      {{ etiqueta }} <b>{% if clave == 'todos' %}{{ conteos.todos }}{% elif clave == 'stock_bajo' %}{{ conteos.stock_bajo }}{% else %}{{ conteos.vencidos }}{% endif %}</b>
+    </a>
+  {% endfor %}
+  <span class="ms-auto small-xs text-secondary">Stock bajo: ≤ {{ rg_stock_critico }} unidades en productos vigentes</span>
+</div>
+
+<div class="rg-card overflow-hidden">
+  {% if pagina.object_list %}
+  {# Tabla (escritorio) #}
+  <div class="table-responsive d-none d-lg-block">
+    <table class="table rg-tabla">
+      <thead><tr>
+        <th scope="col">Nombre</th><th scope="col">Marca</th><th scope="col">Stock</th>
+        <th scope="col">Fecha de Vencimiento</th><th scope="col">Estado</th><th scope="col" class="text-end">Ajuste</th>
+      </tr></thead>
+      <tbody>
+      {% for p in pagina %}
+        <tr class="{% if p.vencido %}es-vencido{% endif %}">
+          <td><div class="fw-semibold">{{ p.nombre }}</div><div class="rg-cod">{{ p.codigo }}</div></td>
+          <td class="{% if not p.vencido %}text-secondary{% endif %}">{{ p.marca }}</td>
+          <td class="{% if p.stock_bajo %}rg-stock-bajo{% endif %}" style="font-size:.95rem">{{ p.stock_actual }} u.</td>
+          <td>
+            {{ p.fecha_vencimiento|fecha_corta }}
+            {% if p.por_vencer %}<div class="small-xs" style="color:var(--rg-peligro)">{{ p.dias_para_vencer|dias }} · Por vencer</div>{% endif %}
+          </td>
+          <td>{% estado_badge p %}</td>
+          <td class="text-end text-nowrap">
+            {% include "partials/acciones_producto.html" %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {# Lista (móvil) #}
+  <ul class="list-unstyled mb-0 d-lg-none">
+    {% for p in pagina %}
+    <li class="rg-item-movil {% if p.vencido %}es-vencido{% endif %} {% if forloop.first %}border-top-0{% endif %}">
+      <div class="d-flex justify-content-between gap-2">
+        <div>
+          <div class="fw-semibold {% if p.vencido %}text-danger{% endif %}">{{ p.nombre }}</div>
+          <div class="small-xs text-secondary">{{ p.marca }} · {{ p.codigo }}</div>
+        </div>
+        {% estado_badge p %}
+      </div>
+      <div class="d-flex justify-content-between align-items-center mt-2">
+        <div class="small-xs">
+          <span class="{% if p.stock_bajo or p.vencido %}rg-stock-bajo{% endif %} fw-semibold">{{ p.stock_actual }} u.</span>
+          <span class="text-secondary"> · Vence {{ p.fecha_vencimiento|fecha_corta }}{% if p.por_vencer %} ({{ p.dias_para_vencer|dias|lower }}){% endif %}</span>
+        </div>
+        <div class="text-nowrap">{% include "partials/acciones_producto.html" %}</div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="text-center py-5 px-3">
+    <i class="bi bi-search fs-3 text-secondary"></i>
+    <p class="mt-2 mb-1 fw-semibold">No encontramos productos</p>
+    <p class="small text-secondary mb-3">Prueba con otro nombre, marca o filtro.</p>
+    <a href="{% url 'inventario:catalogo' %}" class="btn btn-outline-secondary btn-sm">Limpiar filtros</a>
+  </div>
+  {% endif %}
+
+  <div class="d-flex justify-content-between align-items-center px-3 py-3 border-top small-xs text-secondary">
+    <span>Mostrando {{ pagina.object_list|length }} de {{ pagina.paginator.count }} productos</span>
+    <span class="d-flex align-items-center gap-2">
+      {% if pagina.has_previous %}<a class="rg-chip" href="{% url_con pagina=pagina.previous_page_number %}" aria-label="Página anterior"><i class="bi bi-chevron-left"></i></a>{% endif %}
+      Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+      {% if pagina.has_next %}<a class="rg-chip" href="{% url_con pagina=pagina.next_page_number %}" aria-label="Página siguiente"><i class="bi bi-chevron-right"></i></a>{% endif %}
+    </span>
+  </div>
+</div>
+
+<p class="small-xs mt-4"><i class="bi bi-clipboard-check me-1" style="color:var(--rg-rosa-oscuro)"></i>
+  <a class="rg-link fw-normal" href="{% url 'inventario:ajuste' %}">Consulta los movimientos en Ajuste de stock.</a></p>
+
+{# Confirmación de eliminación #}
+<div class="modal fade" id="modalEliminar" tabindex="-1" aria-labelledby="tEliminar" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" class="modal-content rg-card" id="formEliminar">
+      {% csrf_token %}
+      <div class="modal-header border-0 pb-0">
+        <h2 class="modal-title fs-5 fw-normal" id="tEliminar">¿Eliminar <span data-nombre></span>?</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body small text-secondary">
+        El producto saldrá del catálogo de forma permanente. Sus registros de auditoría se conservan.
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-danger">Eliminar producto</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('modalEliminar').addEventListener('show.bs.modal', function (ev) {
+    var b = ev.relatedTarget;
+    document.getElementById('formEliminar').action = b.dataset.url;
+    this.querySelector('[data-nombre]').textContent = b.dataset.nombre;
+  });
+</script>
+{% endblock %}

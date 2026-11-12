@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% load rg %}
+{% block cuerpo %}
+<div class="rg-app">
+
+  {# ---------- Barra lateral (escritorio) ---------- #}
+  <aside class="rg-sidebar d-none d-lg-flex" aria-label="Navegación principal">
+    <a href="{% url 'inventario:resumen' %}" class="d-flex align-items-center gap-2 text-reset text-decoration-none">
+      <span class="rg-monograma">RG</span>
+      <span>
+        <span class="rg-marca-nombre d-block">RG Beauty</span>
+        <span class="rg-marca-sub">Gestión de inventario</span>
+      </span>
+    </a>
+
+    <div class="rg-sede mt-4">
+      <strong>{{ sede }}</strong>
+      <span class="small-xs text-secondary">Tu espacio de trabajo</span>
+    </div>
+
+    <nav class="rg-nav">
+      <div class="rg-nav-titulo">Inventario</div>
+      <a href="{% url 'inventario:resumen' %}" class="{% if seccion == 'resumen' %}active{% endif %}" {% if seccion == 'resumen' %}aria-current="page"{% endif %}>
+        <i class="bi bi-grid" aria-hidden="true"></i> Resumen</a>
+      <a href="{% url 'inventario:catalogo' %}" class="{% if seccion == 'catalogo' %}active{% endif %}" {% if seccion == 'catalogo' %}aria-current="page"{% endif %}>
+        <i class="bi bi-box-seam" aria-hidden="true"></i> Catálogo</a>
+      <a href="{% url 'inventario:ajuste' %}" class="{% if seccion == 'ajuste' %}active{% endif %}" {% if seccion == 'ajuste' %}aria-current="page"{% endif %}>
+        <i class="bi bi-sliders" aria-hidden="true"></i> Ajuste de stock</a>
+      {% if usuario.es_admin %}
+      <div class="rg-nav-titulo">Administración</div>
+      <a href="{% url 'inventario:usuarios' %}" class="{% if seccion == 'usuarios' %}active{% endif %}" {% if seccion == 'usuarios' %}aria-current="page"{% endif %}>
+        <i class="bi bi-people" aria-hidden="true"></i> Usuarios</a>
+      {% endif %}
+    </nav>
+
+    <div class="rg-consejo">
+      <i class="bi bi-shield-check" aria-hidden="true"></i>
+      <p class="mt-2 mb-2" style="font-size:.85rem">Cuidar también es prevenir.</p>
+      <p class="small-xs text-secondary mb-0">Revisa las fechas y mantén tus productos siempre al día.</p>
+    </div>
+
+    <div class="rg-pie-nav">
+      <a href="#" data-bs-toggle="modal" data-bs-target="#modalAyuda"><i class="bi bi-question-circle" aria-hidden="true"></i> Centro de ayuda</a>
+      <form method="post" action="{% url 'inventario:salir' %}">{% csrf_token %}
+        <button type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Cerrar sesión</button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="rg-main">
+
+    {# ---------- Cabecera móvil ---------- #}
+    <header class="rg-topbar-movil d-lg-none">
+      <div class="d-flex align-items-center justify-content-between px-3 pt-3 pb-2">
+        <a href="{% url 'inventario:resumen' %}" class="d-flex align-items-center gap-2 text-reset text-decoration-none">
+          <span class="rg-monograma" style="width:34px;height:34px">RG</span>
+          <span class="fs-6">RG Beauty</span>
+        </a>
+        <div class="dropdown">
+          <button class="rg-avatar border-0" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Menú de la cuenta">{{ usuario.iniciales }}</button>
+          <div class="dropdown-menu dropdown-menu-end shadow-sm">
+            <div class="px-3 py-2">
+              <div class="fw-semibold">{{ usuario.nombre }}</div>
+              <div class="small-xs text-secondary">{{ usuario.rol_visible }}</div>
+            </div>
+            <div class="dropdown-divider"></div>
+            {% if usuario.es_admin %}<a class="dropdown-item" href="{% url 'inventario:usuarios' %}"><i class="bi bi-people me-2"></i>Usuarios</a>{% endif %}
+            <button class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modalAyuda"><i class="bi bi-question-circle me-2"></i>Centro de ayuda</button>
+            <form method="post" action="{% url 'inventario:salir' %}">{% csrf_token %}
+              <button class="dropdown-item" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Cerrar sesión</button>
+            </form>
+          </div>
+        </div>
+      </div>
+      <nav class="rg-tabs-movil" aria-label="Secciones">
+        <a href="{% url 'inventario:resumen' %}" class="{% if seccion == 'resumen' %}active{% endif %}"><i class="bi bi-grid" aria-hidden="true"></i> Resumen</a>
+        <a href="{% url 'inventario:catalogo' %}" class="{% if seccion == 'catalogo' %}active{% endif %}"><i class="bi bi-box-seam" aria-hidden="true"></i> Catálogo</a>
+        <a href="{% url 'inventario:ajuste' %}" class="{% if seccion == 'ajuste' %}active{% endif %}"><i class="bi bi-sliders" aria-hidden="true"></i> Ajustes</a>
+      </nav>
+    </header>
+
+    {# ---------- Cabecera escritorio ---------- #}
+    <header class="rg-topbar d-none d-lg-flex">
+      <nav class="rg-migas" aria-label="Ruta">
+        <a href="{% url 'inventario:resumen' %}">Inventario</a>
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        <strong>{% block miga %}{% endblock %}</strong>
+      </nav>
+      <div class="ms-auto d-flex align-items-center gap-3">
+        <span class="small text-secondary">{{ rg_hoy|fecha_larga }}</span>
+        <a href="{% url 'inventario:resumen' %}" class="text-secondary" aria-label="Notificaciones"><i class="bi bi-bell fs-6"></i></a>
+        <span class="rg-separador"></span>
+        <span class="rg-avatar">{{ usuario.iniciales }}</span>
+        <span>
+          <span class="d-block fw-semibold" style="font-size:.82rem">{{ usuario.nombre }}</span>
+          <span class="small-xs text-secondary">{{ usuario.rol_visible }}</span>
+        </span>
+      </div>
+    </header>
+
+    <main class="rg-contenido" id="contenido">
+      {% block contenido %}{% endblock %}
+    </main>
+
+    <footer class="d-lg-none border-top bg-white px-3 py-3 d-flex justify-content-between small-xs text-secondary">
+      <span>© {% now "Y" %} RG Beauty</span>
+      <a href="#" class="rg-link" data-bs-toggle="modal" data-bs-target="#modalAyuda">Ayuda</a>
+    </footer>
+  </div>
+</div>
+
+{# ---------- Centro de ayuda ---------- #}
+<div class="modal fade" id="modalAyuda" tabindex="-1" aria-labelledby="modalAyudaTitulo" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rg-card">
+      <div class="modal-header border-0 pb-0">
+        <h2 class="modal-title fs-5 fw-normal" id="modalAyudaTitulo">Centro de ayuda</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <ul class="list-unstyled d-grid gap-3 mb-0">
+          <li class="d-flex gap-2"><i class="bi bi-lock text-danger"></i><span><strong>Productos vencidos:</strong> se bloquean solos cuando pasa su fecha y no admiten ajustes de stock.</span></li>
+          <li class="d-flex gap-2"><i class="bi bi-exclamation-triangle" style="color:var(--rg-alerta)"></i><span><strong>Stock bajo:</strong> productos vigentes con {{ rg_stock_critico }} unidades o menos.</span></li>
+          <li class="d-flex gap-2"><i class="bi bi-calendar-event" style="color:var(--rg-rosa-oscuro)"></i><span><strong>Por vencer:</strong> avisos con {{ rg_dias_aviso }} días de anticipación.</span></li>
+          <li class="d-flex gap-2"><i class="bi bi-clipboard-check" style="color:var(--rg-rosa-oscuro)"></i><span><strong>Auditoría:</strong> cada registro, edición y ajuste queda guardado con tu nombre y la fecha.</span></li>
+        </ul>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <span class="small-xs text-secondary me-auto">¿Algo más? Contacta a la administración de RG Beauty.</span>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Entendido</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

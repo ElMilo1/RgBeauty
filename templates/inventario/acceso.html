@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block titulo %}Acceso{% endblock %}
+{% block cuerpo %}
+<div class="rg-acceso">
+  <section class="rg-acceso-panel" aria-label="RG Beauty">
+    <div class="d-flex align-items-center gap-2">
+      <span class="rg-monograma" style="background:transparent">RG</span>
+      <span>
+        <span class="rg-marca-nombre d-block">RG Beauty</span>
+        <span class="rg-marca-sub">Gestión de inventario</span>
+      </span>
+    </div>
+
+    <p class="rg-eyebrow text-secondary mt-5 mb-3">Belleza en cada detalle</p>
+    <h1>Tu inventario,<br>en buenas<br>manos.</h1>
+    <p class="text-secondary mt-4 mb-0" style="max-width:26rem;line-height:1.7;font-size:.95rem">
+      Menos pendientes, más tiempo para cuidar. Un espacio para gestionar los productos que hacen especial tu trabajo.
+    </p>
+
+    <ul class="list-unstyled d-grid gap-3 mt-5 mb-5">
+      <li class="d-flex align-items-center gap-3"><span class="rg-beneficio-icono"><i class="bi bi-box-seam"></i></span> Cada producto, bajo control</li>
+      <li class="d-flex align-items-center gap-3"><span class="rg-beneficio-icono"><i class="bi bi-calendar-check"></i></span> Anticípate a los vencimientos</li>
+      <li class="d-flex align-items-center gap-3"><span class="rg-beneficio-icono"><i class="bi bi-clipboard-check"></i></span> Cada movimiento, registrado</li>
+    </ul>
+
+    <p class="rg-eyebrow text-secondary mt-auto mb-0">Hecho para el cuidado. Pensado para tu negocio.</p>
+  </section>
+
+  <section class="d-flex flex-column">
+    <div class="rg-acceso-form">
+      <p class="rg-eyebrow fw-semibold mb-2" style="color:var(--rg-rosa-oscuro)">Tu espacio de gestión</p>
+      <h2>Qué gusto verte de nuevo.</h2>
+      <p class="text-secondary small mb-4">Accede a RG Beauty y cuida cada detalle de tu inventario.</p>
+
+      {% if error %}
+      <div class="rg-alerta mb-3" role="alert">
+        <i class="bi bi-lock" aria-hidden="true"></i>
+        <div><strong class="d-block">No pudimos iniciar tu sesión</strong>{{ error }}</div>
+      </div>
+      {% endif %}
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="siguiente" value="{{ siguiente }}">
+        <div class="mb-3">
+          <label class="form-label" for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+          <div class="input-icon der">
+            <input type="email" name="email" id="{{ form.email.id_for_label }}" value="{{ form.email.value|default:'' }}"
+                   class="form-control{% if form.email.errors %} is-invalid{% endif %}" placeholder="nombre@rgbeauty.com"
+                   autocomplete="email" autofocus required>
+            <i class="bi bi-envelope" aria-hidden="true"></i>
+          </div>
+          {% for e in form.email.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="id_password">{{ form.password.label }}</label>
+          <div class="input-icon der">
+            <input type="password" name="password" id="id_password"
+                   class="form-control{% if form.password.errors %} is-invalid{% endif %}" placeholder="Tu contraseña"
+                   autocomplete="current-password" required>
+            <button type="button" id="verClave" aria-label="Mostrar contraseña"><i class="bi bi-eye-slash"></i></button>
+          </div>
+          {% for e in form.password.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="form-check mb-0">
+            <input class="form-check-input" type="checkbox" name="recordar" id="id_recordar" {% if form.recordar.value %}checked{% endif %}>
+            <label class="form-check-label small-xs text-secondary" for="id_recordar">Recordarme</label>
+          </div>
+          <a href="#" class="rg-link small-xs" data-bs-toggle="collapse" data-bs-target="#olvide" aria-expanded="false">Olvidé mi contraseña</a>
+        </div>
+        <div class="collapse" id="olvide">
+          <div class="rg-aviso rg-aviso-alerta mb-3"><i class="bi bi-info-circle"></i>
+            Pide a la administración de RG Beauty que restablezca tu contraseña desde Usuarios.</div>
+        </div>
+        <button class="btn btn-primary w-100" type="submit"><i class="bi bi-arrow-right me-2" aria-hidden="true"></i>Acceder al inventario</button>
+        <p class="text-center small-xs text-secondary mt-3 mb-0"><i class="bi bi-shield-check me-1"></i>Acceso seguro para tu equipo</p>
+      </form>
+
+      <hr class="my-4">
+      <p class="text-center small-xs text-secondary mb-0">¿Necesitas ayuda para entrar?<br>Contacta a la administración de RG Beauty.</p>
+    </div>
+    <p class="text-center small-xs text-secondary mt-4 mb-2">© {% now "Y" %} RG Beauty · Todos los derechos reservados</p>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById('verClave').addEventListener('click', function () {
+    var c = document.getElementById('id_password'), mostrar = c.type === 'password';
+    c.type = mostrar ? 'text' : 'password';
+    this.querySelector('i').className = mostrar ? 'bi bi-eye' : 'bi bi-eye-slash';
+    this.setAttribute('aria-label', mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña');
+  });
+</script>
+{% endblock %}

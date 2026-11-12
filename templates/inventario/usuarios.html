@@ -1,0 +1,47 @@
+{% extends "app.html" %}
+{% block titulo %}Usuarios{% endblock %}
+{% block miga %}Usuarios{% endblock %}
+{% block contenido %}
+<h1 class="rg-titulo">Usuarios</h1>
+<p class="text-secondary mb-4">Crea las cuentas de tu equipo. Las contraseñas se guardan cifradas con bcrypt.</p>
+
+<div class="row g-4">
+  <div class="col-12 col-xl-7">
+    <section class="rg-card overflow-hidden" aria-labelledby="tLista">
+      <div class="p-3 p-lg-4"><h2 id="tLista" class="h2-card" style="font-size:1.05rem">Equipo</h2>
+        <p class="small-xs text-secondary mt-2 mb-0">{{ lista|length }} cuenta{{ lista|length|pluralize }} con acceso al inventario.</p></div>
+      <div class="table-responsive">
+        <table class="table rg-tabla">
+          <thead><tr><th scope="col">Nombre</th><th scope="col">Correo</th><th scope="col">Rol</th></tr></thead>
+          <tbody>
+          {% for u in lista %}
+            <tr>
+              <td><div class="d-flex align-items-center gap-2"><span class="rg-avatar" style="width:32px;height:32px;font-size:.7rem">{{ u.iniciales }}</span>
+                <span class="fw-semibold">{{ u.nombre }}</span>{% if u.id == usuario.id %}<span class="badge rg-badge rg-badge-neutro">Tú</span>{% endif %}</div></td>
+              <td class="text-secondary">{{ u.email }}</td>
+              <td><span class="badge rg-badge {% if u.es_admin %}rg-badge-rosa{% else %}rg-badge-neutro{% endif %}">{{ u.rol_visible }}</span></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <div class="col-12 col-xl-5">
+    <form method="post" class="rg-card" novalidate>
+      {% csrf_token %}
+      <div class="rg-card-header"><h2 class="h2-card" style="font-size:1.05rem">Añadir usuario</h2>
+        <p class="small-xs text-secondary mt-2 mb-0">Todos los campos con * son obligatorios.</p></div>
+      <div class="rg-card-body d-grid gap-3">
+        {% include "partials/campo.html" with campo=form.nombre %}
+        {% include "partials/campo.html" with campo=form.email %}
+        {% include "partials/campo.html" with campo=form.password ayuda="Mínimo 8 caracteres." %}
+        {% include "partials/campo.html" with campo=form.rol ayuda="Solo los administradores pueden eliminar productos y crear cuentas." %}
+      </div>
+      <div class="rg-card-footer d-flex justify-content-end">
+        <button type="submit" class="btn btn-primary">Crear usuario</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
