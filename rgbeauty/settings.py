@@ -1,0 +1,104 @@
+"""
+Configuración de RG Beauty · Gestión de inventario (Django 6.1).
+
+La base de datos por defecto es la misma MySQL que usaba el proyecto original
+(database.py): host localhost, base RGbeauty, usuario root.
+Todo se puede cambiar con variables de entorno (ver README.md).
+"""
+
+import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+SECRET_KEY = os.environ.get(
+    "RG_SECRET_KEY",
+    "dev-solo-local-cambiar-en-produccion-rgbeauty-2026",
+)
+DEBUG = os.environ.get("RG_DEBUG", "1") == "1"
+ALLOWED_HOSTS = os.environ.get("RG_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+
+INSTALLED_APPS = [
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "inventario",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "rgbeauty.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "templates"],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.messages.context_processors.messages",
+                "inventario.sesion.contexto_usuario",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "rgbeauty.wsgi.application"
+
+# --- Base de datos -----------------------------------------------------------
+# RG_DB=mysql  (por defecto) -> usa la base RGbeauty creada con "Script sql.sql"
+# RG_DB=sqlite               -> archivo local para probar sin MySQL
+if os.environ.get("RG_DB", "mysql") == "sqlite":
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "rgbeauty_demo.sqlite3",
+        }
+    }
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.mysql",
+            "NAME": os.environ.get("RG_DB_NAME", "RGbeauty"),
+            "USER": os.environ.get("RG_DB_USER", "root"),
+            "PASSWORD": os.environ.get("RG_DB_PASSWORD", "123456"),
+            "HOST": os.environ.get("RG_DB_HOST", "localhost"),
+            "PORT": os.environ.get("RG_DB_PORT", "3306"),
+            "OPTIONS": {"charset": "utf8mb4"},
+        }
+    }
+
+DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
+
+# --- Sesión ------------------------------------------------------------------
+# Sesión en cookie firmada: no crea tablas extra en la base RGbeauty.
+SESSION_ENGINE = "django.contrib.sessions.backends.signed_cookies"
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 14  # "Recordarme": 14 días
+MESSAGE_STORAGE = "django.contrib.messages.storage.cookie.CookieStorage"
+
+# --- Idioma y zona horaria ---------------------------------------------------
+LANGUAGE_CODE = "es-cl"
+TIME_ZONE = "America/Santiago"
+USE_I18N = True
+USE_TZ = True
+
+# --- Archivos estáticos ------------------------------------------------------
+STATIC_URL = "static/"
+STATICFILES_DIRS = [BASE_DIR / "static"]
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# --- Reglas del negocio (mismas que en el diseño) ----------------------------
+RG_SEDE = os.environ.get("RG_SEDE", "Estética · Sede principal")
+RG_STOCK_CRITICO = 5      # Stock bajo: 5 unidades o menos en productos vigentes
+RG_DIAS_AVISO = 30        # Aviso de vencimiento con 30 días de anticipación
+RG_POR_PAGINA = 10
+
+TEST_RUNNER = "inventario.test_runner.RunnerConTablas"
