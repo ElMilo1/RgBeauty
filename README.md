@@ -88,9 +88,14 @@ con cifras de "antes → después" incorrectas.
 ### Hora de los cambios
 
 `fecha_ajuste` y `fecha_registro` pasaron de `DATE` a `DATETIME(6)` para guardar también la hora
-(en hora de Chile). Si tu base se creó antes, ejecuta una vez `db/migracion_hora_auditoria.sql`.
+(en hora de Chile). Si tu base se creó antes, actualízala una vez (no borra datos):
+
+```bash
+python manage.py actualizar_bd     # MySQL o SQLite (con set RG_DB=sqlite)
+```
+
+En MySQL también puedes ejecutar `db/migracion_hora_auditoria.sql` desde Workbench.
 Los cambios antiguos quedan a las 00:00 y en Auditoría se ven con hora "—".
-Si usas los datos de ejemplo en SQLite, borra `rgbeauty_demo.sqlite3` y vuelve a ejecutar `cargar_demo`.
 
 ## Estructura
 

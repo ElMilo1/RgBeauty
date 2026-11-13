@@ -1,6 +1,7 @@
 from datetime import timedelta
+from io import StringIO
 
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -132,3 +133,38 @@ class PantallasTests(BaseRG):
             "nombre": "Nueva", "email": "nueva@rgbeauty.com", "password": "segura123", "rol": "Empleado"})
         u = Usuario.objects.get(email="nueva@rgbeauty.com")
         self.assertTrue(u.contrasena.startswith("$2"))
+
+
+class ActualizarBDTests(TransactionTestCase):
+    """Una base creada antes (fechas de auditoría DATE) se convierte sin perder datos."""
+
+    def test_convierte_fechas_a_fecha_con_hora(self):
+        from django.core.management import call_command
+        from django.db import connection, models
+
+        from .management.commands.actualizar_bd import COLUMNAS, tipo_columna
+
+        # Simula el esquema anterior: columnas DATE
+        for modelo, nombre in COLUMNAS:
+            nuevo = modelo._meta.get_field(nombre)
+            viejo = models.DateField()
+            viejo.set_attributes_from_name(nombre)
+            viejo.model = modelo
+            with connection.schema_editor() as editor:
+                editor.alter_field(modelo, nuevo, viejo)
+            self.assertEqual(tipo_columna(modelo._meta.db_table, nuevo.column), "DateField")
+        with connection.cursor() as cursor:
+            cursor.execute(
+                'INSERT INTO "Auditoria_edicion" (cantidad_ajustada, fecha_ajuste, motivo) '
+                "VALUES (2, '2026-10-13', 'Compra')"
+            )
+
+        call_command("actualizar_bd", stdout=StringIO())
+        call_command("actualizar_bd", stdout=StringIO())  # repetirlo no falla
+
+        for modelo, nombre in COLUMNAS:
+            columna = modelo._meta.get_field(nombre).column
+            self.assertEqual(tipo_columna(modelo._meta.db_table, columna), "DateTimeField")
+        fecha = timezone.localtime(AuditoriaEdicion.objects.get().fecha_ajuste)
+        self.assertEqual((fecha.date().isoformat(), fecha.hour, fecha.minute), ("2026-10-13", 0, 0))
+        self.assertEqual(servicios.historial_auditoria()[0].variacion, 2)
