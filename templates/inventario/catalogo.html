@@ -1,5 +1,5 @@
 {% extends "app.html" %}
-{% load rg %}
+{% load rg static %}
 {% block titulo %}Catálogo{% endblock %}
 {% block miga %}Catálogo{% endblock %}
 {% block contenido %}
@@ -19,18 +19,18 @@
 </div>
 {% endif %}
 
-<form method="get" class="row g-2 mb-3" role="search">
-  <input type="hidden" name="estado" value="{{ estado }}">
+<form method="get" class="row g-2 mb-3" role="search" id="formBuscar">
+  <input type="hidden" name="estado" value="{{ estado }}" id="filtroEstado">
   <div class="col-12 col-md">
     <label class="visually-hidden" for="buscar">Buscar producto</label>
     <div class="input-icon izq">
       <i class="bi bi-search" aria-hidden="true"></i>
-      <input type="search" id="buscar" name="q" value="{{ q }}" class="form-control" placeholder="Buscar por nombre, marca o código de producto">
+      <input type="search" id="buscar" name="q" value="{{ q }}" class="form-control" placeholder="Buscar por nombre, marca o código de producto" autocomplete="off">
     </div>
   </div>
   <div class="col-12 col-md-auto" style="min-width:220px">
     <label class="visually-hidden" for="filtroMarca">Marca</label>
-    <select id="filtroMarca" name="marca" class="form-select" onchange="this.form.submit()">
+    <select id="filtroMarca" name="marca" class="form-select">
       <option value="">Todas las marcas</option>
       {% for m in marcas %}<option value="{{ m }}" {% if m == marca %}selected{% endif %}>{{ m }}</option>{% endfor %}
     </select>
@@ -38,6 +38,7 @@
   <noscript><div class="col-auto"><button class="btn btn-outline-secondary">Filtrar</button></div></noscript>
 </form>
 
+<div id="resultados" aria-live="polite">
 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
   {% for clave, etiqueta in filtros %}
     <a href="{% url_con estado=clave %}" class="rg-chip {% if estado == clave %}active{% endif %}" {% if estado == clave %}aria-current="true"{% endif %}>
@@ -115,6 +116,7 @@
     </span>
   </div>
 </div>
+</div>{# /resultados #}
 
 <p class="small-xs mt-4"><i class="bi bi-clipboard-check me-1" style="color:var(--rg-rosa-oscuro)"></i>
   <a class="rg-link fw-normal" href="{% url 'inventario:ajuste' %}">Consulta los movimientos en Ajuste de stock.</a></p>
@@ -147,4 +149,5 @@
     this.querySelector('[data-nombre]').textContent = b.dataset.nombre;
   });
 </script>
+<script src="{% static 'js/catalogo.js' %}"></script>
 {% endblock %}
