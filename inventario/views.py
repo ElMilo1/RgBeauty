@@ -254,6 +254,16 @@ def ajuste(request):
     })
 
 
+# --- Auditoría ----------------------------------------------------------------
+@requiere_sesion
+def auditoria(request):
+    pagina = Paginator(servicios.historial_auditoria(), 20).get_page(request.GET.get("pagina"))
+    return render(request, "inventario/auditoria.html", {
+        "seccion": "auditoria",
+        "pagina": pagina,
+    })
+
+
 # --- Usuarios (Registrar Usuario de app.py) ---------------------------------
 @requiere_admin
 def usuarios(request):

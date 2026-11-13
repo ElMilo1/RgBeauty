@@ -50,7 +50,7 @@ ENGINE = InnoDB;
 CREATE TABLE IF NOT EXISTS `RGbeauty`.`Auditoria_edicion` (
   `idAuditoria` INT NOT NULL AUTO_INCREMENT,
   `cantidad_ajustada` INT NOT NULL,
-  `fecha_ajuste` DATE NOT NULL,
+  `fecha_ajuste` DATETIME(6) NOT NULL,
   `motivo` LONGTEXT NOT NULL,
   `Productos_idProductos` INT NULL,
   `Usuarios_idUsuarios` INT NULL,
@@ -77,7 +77,7 @@ ENGINE = InnoDB;
 CREATE TABLE IF NOT EXISTS `RGbeauty`.`Auditoria_registro` (
   `idAuditoria_registro` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `cantidad_registrada` INT NOT NULL,
-  `fecha_registro` DATE NOT NULL,
+  `fecha_registro` DATETIME(6) NOT NULL,
   `observacion` LONGTEXT NULL,
   `Usuarios_idUsuarios` INT NULL,
   `Productos_idProductos` INT NULL,

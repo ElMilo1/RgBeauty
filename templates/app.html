@@ -26,6 +26,8 @@
         <i class="bi bi-box-seam" aria-hidden="true"></i> Catálogo</a>
       <a href="{% url 'inventario:ajuste' %}" class="{% if seccion == 'ajuste' %}active{% endif %}" {% if seccion == 'ajuste' %}aria-current="page"{% endif %}>
         <i class="bi bi-sliders" aria-hidden="true"></i> Ajuste de stock</a>
+      <a href="{% url 'inventario:auditoria' %}" class="{% if seccion == 'auditoria' %}active{% endif %}" {% if seccion == 'auditoria' %}aria-current="page"{% endif %}>
+        <i class="bi bi-clipboard-check" aria-hidden="true"></i> Auditoría</a>
       {% if usuario.es_admin %}
       <div class="rg-nav-titulo">Administración</div>
       <a href="{% url 'inventario:usuarios' %}" class="{% if seccion == 'usuarios' %}active{% endif %}" {% if seccion == 'usuarios' %}aria-current="page"{% endif %}>
@@ -72,10 +74,11 @@
           </div>
         </div>
       </div>
-      <nav class="rg-tabs-movil" aria-label="Secciones">
+      <nav class="rg-tabs-movil" aria-label="Secciones" style="--n:4">
         <a href="{% url 'inventario:resumen' %}" class="{% if seccion == 'resumen' %}active{% endif %}"><i class="bi bi-grid" aria-hidden="true"></i> Resumen</a>
         <a href="{% url 'inventario:catalogo' %}" class="{% if seccion == 'catalogo' %}active{% endif %}"><i class="bi bi-box-seam" aria-hidden="true"></i> Catálogo</a>
         <a href="{% url 'inventario:ajuste' %}" class="{% if seccion == 'ajuste' %}active{% endif %}"><i class="bi bi-sliders" aria-hidden="true"></i> Ajustes</a>
+        <a href="{% url 'inventario:auditoria' %}" class="{% if seccion == 'auditoria' %}active{% endif %}"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Auditoría</a>
       </nav>
     </header>
 

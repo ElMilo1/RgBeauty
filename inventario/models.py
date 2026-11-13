@@ -117,7 +117,7 @@ class Producto(models.Model):
 class AuditoriaRegistro(models.Model):
     id = models.AutoField(primary_key=True, db_column="idAuditoria_registro")
     cantidad_registrada = models.IntegerField()
-    fecha_registro = models.DateField()
+    fecha_registro = models.DateTimeField()
     observacion = models.TextField(null=True, blank=True)
     usuario = models.ForeignKey(
         Usuario, models.DO_NOTHING, null=True, db_column="Usuarios_idUsuarios",
@@ -140,7 +140,7 @@ class AuditoriaEdicion(models.Model):
     id = models.AutoField(primary_key=True, db_column="idAuditoria")
     # Variación de stock del movimiento (+2, -1...). 0 = edición de datos.
     cantidad_ajustada = models.IntegerField()
-    fecha_ajuste = models.DateField()
+    fecha_ajuste = models.DateTimeField()
     motivo = models.TextField()
     producto = models.ForeignKey(
         Producto, models.SET_NULL, null=True, db_column="Productos_idProductos",

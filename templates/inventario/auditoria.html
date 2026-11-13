@@ -1,0 +1,55 @@
+{% extends "app.html" %}
+{% load rg %}
+{% block titulo %}Auditoría{% endblock %}
+{% block miga %}Auditoría{% endblock %}
+{% block contenido %}
+<h1 class="rg-titulo">Auditoría</h1>
+<p class="text-secondary mb-4">Todos los cambios de stock del inventario, del más reciente al más antiguo.</p>
+
+<section class="rg-card overflow-hidden" aria-labelledby="tAuditoria">
+  <div class="p-3 p-lg-4">
+    <h2 id="tAuditoria" class="h2-card" style="font-size:1.05rem">Historial de cambios</h2>
+    <p class="small-xs text-secondary mt-2 mb-0">{{ pagina.paginator.count }} cambio{{ pagina.paginator.count|pluralize }} registrado{{ pagina.paginator.count|pluralize }}</p>
+  </div>
+  {% if pagina.object_list %}
+  <div class="table-responsive">
+    <table class="table rg-tabla">
+      <thead><tr>
+        <th scope="col">Producto</th>
+        <th scope="col" class="text-end">Stock inicial</th>
+        <th scope="col" class="text-end">Stock post cambio</th>
+        <th scope="col">Fecha</th>
+        <th scope="col">Hora</th>
+        <th scope="col">Usuario</th>
+      </tr></thead>
+      <tbody>
+      {% for c in pagina %}
+        <tr>
+          <td>
+            {% if c.producto %}<span class="fw-semibold">{{ c.producto.nombre }}</span>
+              <div class="small-xs text-secondary">{{ c.producto.codigo }} · {{ c.producto.marca }}</div>
+            {% else %}<span class="text-secondary fst-italic">Producto eliminado</span>{% endif %}
+          </td>
+          <td class="text-end text-nowrap">{{ c.stock_antes|default_if_none:"—" }}</td>
+          <td class="text-end text-nowrap fw-semibold" {% if c.variacion > 0 %}style="color:var(--rg-exito)"{% elif c.variacion < 0 %}style="color:var(--rg-peligro)"{% endif %}>{{ c.stock_despues|default_if_none:"—" }}</td>
+          <td class="text-nowrap">{{ c.fecha|fecha_corta }}</td>
+          <td class="text-nowrap">{{ c.fecha|hora }}</td>
+          <td>{{ c.usuario.nombre|default:"—" }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="d-flex justify-content-between align-items-center px-3 py-3 border-top small-xs text-secondary">
+    <span>Mostrando {{ pagina.object_list|length }} de {{ pagina.paginator.count }} cambios · Más recientes primero</span>
+    <span class="d-flex align-items-center gap-2">
+      {% if pagina.has_previous %}<a class="rg-chip" href="{% url_con pagina=pagina.previous_page_number %}" aria-label="Página anterior"><i class="bi bi-chevron-left"></i></a>{% endif %}
+      Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+      {% if pagina.has_next %}<a class="rg-chip" href="{% url_con pagina=pagina.next_page_number %}" aria-label="Página siguiente"><i class="bi bi-chevron-right"></i></a>{% endif %}
+    </span>
+  </div>
+  {% else %}
+  <div class="px-4 pb-4 small text-secondary">Todavía no hay cambios de stock registrados.</div>
+  {% endif %}
+</section>
+{% endblock %}

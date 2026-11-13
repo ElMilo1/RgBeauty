@@ -5,7 +5,10 @@ Cada operación se ejecuta dentro de una transacción para que el producto y su
 registro de auditoría se guarden juntos (o no se guarde ninguno).
 """
 
+from dataclasses import dataclass
+
 from django.db import transaction
+from django.utils import timezone
 
 from .models import AuditoriaEdicion, AuditoriaRegistro, Producto, Usuario, hoy
 from .sesion import hashear_contrasena
@@ -39,7 +42,7 @@ def agregar_producto(nombre, marca, descripcion, stock, fecha_vencimiento, usuar
     )
     AuditoriaRegistro.objects.create(
         cantidad_registrada=stock,
-        fecha_registro=hoy(),
+        fecha_registro=timezone.now(),
         observacion="Registro inicial",
         usuario=usuario,
         producto=producto,
@@ -57,7 +60,7 @@ def editar_producto(producto, nombre, marca, descripcion, usuario):
     producto.save(update_fields=["nombre", "marca", "descripcion", "esta_bloqueado"])
     AuditoriaEdicion.objects.create(
         cantidad_ajustada=0,
-        fecha_ajuste=hoy(),
+        fecha_ajuste=timezone.now(),
         motivo="Edición de datos",
         producto=producto,
         usuario=usuario,
@@ -85,7 +88,7 @@ def ajustar_stock(producto_id, variacion, motivo, usuario):
     producto.save(update_fields=["stock_actual", "esta_bloqueado"])
     AuditoriaEdicion.objects.create(
         cantidad_ajustada=variacion,
-        fecha_ajuste=hoy(),
+        fecha_ajuste=timezone.now(),
         motivo=motivo,
         producto=producto,
         usuario=usuario,
@@ -109,3 +112,49 @@ def movimientos_de(producto):
         mov.stock_antes = despues - mov.cantidad_ajustada
         despues = mov.stock_antes
     return ajustes
+
+
+@dataclass
+class Cambio:
+    """Una fila de la pantalla Auditoría: un cambio de stock de un producto."""
+    fecha: object
+    producto: object
+    usuario: object
+    variacion: int
+    es_registro: bool
+    id: int
+    stock_antes: int | None = None
+    stock_despues: int | None = None
+
+
+def historial_auditoria():
+    """
+    Todos los cambios de stock del inventario (registros iniciales y ajustes),
+    del más reciente al más antiguo, con el stock antes y después de cada uno.
+
+    Auditoria_edicion guarda solo la variación (+2, −1...), así que el stock se
+    reconstruye hacia atrás desde el stock actual de cada producto. El registro
+    inicial siempre es 0 → cantidad registrada.
+    """
+    cambios = [
+        Cambio(r.fecha_registro, r.producto, r.usuario, r.cantidad_registrada, True, r.id)
+        for r in AuditoriaRegistro.objects.select_related("producto", "usuario")
+    ] + [
+        Cambio(a.fecha_ajuste, a.producto, a.usuario, a.cantidad_ajustada, False, a.id)
+        for a in AuditoriaEdicion.objects.exclude(cantidad_ajustada=0)
+                                         .select_related("producto", "usuario")
+    ]
+    # Mismo instante: el registro inicial va antes que cualquier ajuste
+    cambios.sort(key=lambda c: (c.fecha, not c.es_registro, c.id), reverse=True)
+
+    stock = {}  # id de producto -> stock antes del último cambio recorrido
+    for c in cambios:
+        if c.es_registro:
+            c.stock_antes, c.stock_despues = 0, c.variacion
+            if c.producto:
+                stock[c.producto.id] = 0
+        elif c.producto:  # producto eliminado: no hay stock desde el que reconstruir
+            c.stock_despues = stock.get(c.producto.id, c.producto.stock_actual)
+            c.stock_antes = c.stock_despues - c.variacion
+            stock[c.producto.id] = c.stock_antes
+    return cambios

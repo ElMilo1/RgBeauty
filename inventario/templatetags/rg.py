@@ -1,4 +1,7 @@
+from datetime import datetime, time
+
 from django import template
+from django.utils import timezone
 from django.utils.safestring import mark_safe
 
 register = template.Library()
@@ -8,11 +11,18 @@ MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto
 DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
 
 
+def _local(valor):
+    if isinstance(valor, datetime) and timezone.is_aware(valor):
+        return timezone.localtime(valor)
+    return valor
+
+
 @register.filter
 def fecha_corta(valor):
     """28 oct 2026"""
     if not valor:
         return ""
+    valor = _local(valor)
     return f"{valor.day:02d} {MESES[valor.month - 1][:3]} {valor.year}"
 
 
@@ -22,6 +32,17 @@ def fecha_larga(valor):
     if not valor:
         return ""
     return f"{DIAS[valor.weekday()]}, {valor.day} de {MESES[valor.month - 1]} de {valor.year}"
+
+
+@register.filter
+def hora(valor):
+    """14:35. Los cambios anteriores a guardar la hora quedaron a las 00:00:00 exactas: "—"."""
+    if not isinstance(valor, datetime):
+        return "—"
+    valor = _local(valor)
+    if valor.time() == time(0):
+        return "—"
+    return valor.strftime("%H:%M")
 
 
 @register.filter

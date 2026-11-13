@@ -60,6 +60,7 @@ if os.environ.get("RG_DB", "mysql") == "sqlite":
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
             "NAME": BASE_DIR / "rgbeauty_demo.sqlite3",
+            "TIME_ZONE": "America/Santiago",
         }
     }
 else:
@@ -72,6 +73,8 @@ else:
             "HOST": os.environ.get("RG_DB_HOST", "localhost"),
             "PORT": os.environ.get("RG_DB_PORT", "3306"),
             "OPTIONS": {"charset": "utf8mb4"},
+            # Fechas y horas de auditoría guardadas en hora local (legibles en Workbench)
+            "TIME_ZONE": "America/Santiago",
         }
     }
 

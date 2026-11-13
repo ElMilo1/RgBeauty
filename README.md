@@ -62,6 +62,7 @@ Entra con `ana@rgbeauty.com` / `rgbeauty2026` (Admin) o `camila@rgbeauty.com` /
 | `/productos/<id>/editar/` | Editar nombre, marca y descripción (fecha no editable) | `editar_producto` |
 | `/productos/<id>/eliminar/` | Eliminar (solo Admin, con confirmación) | `eliminar_producto` |
 | `/ajuste/` | Ajuste de stock: sumar/restar, motivo, vista previa y auditoría | `editar_producto` |
+| `/auditoria/` | Auditoría: todos los cambios de stock con stock inicial y final, fecha, hora y usuario | `Auditoria_registro` / `Auditoria_edicion` |
 | `/usuarios/` | Crear usuarios con contraseña cifrada (solo Admin) | `agregar_usuario` |
 
 ## Reglas del negocio
@@ -83,6 +84,13 @@ En `Auditoria_edicion.cantidad_ajustada` se guarda la **variación** del movimie
 auditoría. Las ediciones de datos sin cambio de stock se guardan con `0` y motivo
 "Edición de datos". Los movimientos antiguos guardados con el formato anterior se verán
 con cifras de "antes → después" incorrectas.
+
+### Hora de los cambios
+
+`fecha_ajuste` y `fecha_registro` pasaron de `DATE` a `DATETIME(6)` para guardar también la hora
+(en hora de Chile). Si tu base se creó antes, ejecuta una vez `db/migracion_hora_auditoria.sql`.
+Los cambios antiguos quedan a las 00:00 y en Auditoría se ven con hora "—".
+Si usas los datos de ejemplo en SQLite, borra `rgbeauty_demo.sqlite3` y vuelve a ejecutar `cargar_demo`.
 
 ## Estructura
 

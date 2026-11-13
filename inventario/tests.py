@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from . import servicios
 from .models import AuditoriaEdicion, AuditoriaRegistro, Producto, Usuario, hoy
@@ -58,10 +59,32 @@ class ReglasTests(BaseRG):
             servicios.ajustar_stock(self.vigente.id, -10, "Pérdida", self.admin)
 
 
+class AuditoriaTests(BaseRG):
+    def test_historial_con_stock_antes_y_despues(self):
+        servicios.ajustar_stock(self.vigente.id, 3, "Compra", self.empleado)
+        servicios.ajustar_stock(self.vigente.id, -2, "Uso interno", self.admin)
+        filas = [(c.producto.nombre, c.stock_antes, c.stock_despues, c.usuario.nombre)
+                 for c in servicios.historial_auditoria() if c.producto == self.vigente]
+        self.assertEqual(filas, [
+            ("Sérum", 7, 5, "Ana López"),
+            ("Sérum", 4, 7, "Camila Rojas"),
+            ("Sérum", 0, 4, "Ana López"),
+        ])
+
+    def test_pantalla_muestra_hora_y_producto_eliminado(self):
+        servicios.ajustar_stock(self.vigente.id, 1, "Compra", self.admin)
+        servicios.eliminar_producto(self.vencido)
+        self.entrar("camila@rgbeauty.com")
+        r = self.client.get(reverse("inventario:auditoria"))
+        self.assertContains(r, "Stock post cambio")
+        self.assertContains(r, "Producto eliminado")
+        self.assertContains(r, timezone.localtime().strftime("%H:"))
+
+
 class PantallasTests(BaseRG):
     def test_todas_las_pantallas_cargan(self):
         self.entrar()
-        for nombre in ["resumen", "catalogo", "registrar", "ajuste", "usuarios"]:
+        for nombre in ["resumen", "catalogo", "registrar", "ajuste", "auditoria", "usuarios"]:
             self.assertEqual(self.client.get(reverse(f"inventario:{nombre}")).status_code, 200, nombre)
         self.assertEqual(self.client.get(reverse("inventario:editar", args=[self.vigente.id])).status_code, 200)
 
