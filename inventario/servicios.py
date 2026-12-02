@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from django.db import transaction
 from django.utils import timezone
 
+from . import nube
 from .models import AuditoriaEdicion, AuditoriaRegistro, Producto, Usuario, hoy
 from .sesion import hashear_contrasena
 
@@ -21,12 +22,14 @@ def sincronizar_bloqueos():
 
 
 def agregar_usuario(nombre, email, contrasena, rol):
-    return Usuario.objects.create(
+    usuario = Usuario.objects.create(
         nombre=nombre.strip(),
         email=email.strip().lower(),
         contrasena=hashear_contrasena(contrasena),
         rol=rol,
     )
+    nube.guardar_usuario(usuario)
+    return usuario
 
 
 @transaction.atomic
@@ -40,13 +43,14 @@ def agregar_producto(nombre, marca, descripcion, stock, fecha_vencimiento, usuar
         # Bloqueo únicamente si la fecha actual sobrepasa la de vencimiento
         esta_bloqueado=fecha_vencimiento < hoy(),
     )
-    AuditoriaRegistro.objects.create(
+    registro = AuditoriaRegistro.objects.create(
         cantidad_registrada=stock,
         fecha_registro=timezone.now(),
         observacion="Registro inicial",
         usuario=usuario,
         producto=producto,
     )
+    nube.guardar_producto(producto, registro=registro)
     return producto
 
 
@@ -58,13 +62,14 @@ def editar_producto(producto, nombre, marca, descripcion, usuario):
     producto.descripcion = descripcion
     producto.esta_bloqueado = producto.vencido
     producto.save(update_fields=["nombre", "marca", "descripcion", "esta_bloqueado"])
-    AuditoriaEdicion.objects.create(
+    edicion = AuditoriaEdicion.objects.create(
         cantidad_ajustada=0,
         fecha_ajuste=timezone.now(),
         motivo="Edición de datos",
         producto=producto,
         usuario=usuario,
     )
+    nube.guardar_producto(producto, edicion=edicion)
     return producto
 
 
@@ -86,19 +91,23 @@ def ajustar_stock(producto_id, variacion, motivo, usuario):
     producto.stock_actual = nuevo_stock
     producto.esta_bloqueado = False
     producto.save(update_fields=["stock_actual", "esta_bloqueado"])
-    AuditoriaEdicion.objects.create(
+    edicion = AuditoriaEdicion.objects.create(
         cantidad_ajustada=variacion,
         fecha_ajuste=timezone.now(),
         motivo=motivo,
         producto=producto,
         usuario=usuario,
     )
+    nube.guardar_producto(producto, edicion=edicion)
     return producto
 
 
+@transaction.atomic
 def eliminar_producto(producto):
     """Eliminación física. Las auditorías quedan con el producto en NULL (ON DELETE SET NULL)."""
+    producto_id = producto.id
     producto.delete()
+    nube.borrar_producto(producto_id)
 
 
 def movimientos_de(producto):

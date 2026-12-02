@@ -168,3 +168,155 @@ class ActualizarBDTests(TransactionTestCase):
         fecha = timezone.localtime(AuditoriaEdicion.objects.get().fecha_ajuste)
         self.assertEqual((fecha.date().isoformat(), fecha.hour, fecha.minute), ("2026-10-13", 0, 0))
         self.assertEqual(servicios.historial_auditoria()[0].variacion, 2)
+
+
+# --------------------------------------------------------------------- Firebase
+class _Ref:
+    def __init__(self, db, col, ident):
+        self.db, self.col, self.id = db, col, ident
+
+    def set(self, doc):
+        self.db.datos.setdefault(self.col, {})[self.id] = dict(doc)
+
+    def update(self, cambios):
+        self.db.datos[self.col][self.id].update(cambios)
+
+    def delete(self):
+        self.db.datos.get(self.col, {}).pop(self.id, None)
+
+
+class _Snap:
+    def __init__(self, ref):
+        self.reference = ref
+
+
+class _Col:
+    def __init__(self, db, nombre, filtro=None):
+        self.db, self.nombre, self.filtro = db, nombre, filtro
+
+    def document(self, ident):
+        return _Ref(self.db, self.nombre, ident)
+
+    def where(self, campo, op, valor):
+        return _Col(self.db, self.nombre, (campo, valor))
+
+    def stream(self):
+        for ident, doc in list(self.db.datos.get(self.nombre, {}).items()):
+            if self.filtro is None or doc.get(self.filtro[0]) == self.filtro[1]:
+                yield _Snap(_Ref(self.db, self.nombre, ident))
+
+    def list_documents(self):
+        return [_Ref(self.db, self.nombre, i) for i in list(self.db.datos.get(self.nombre, {}))]
+
+    def count(self):
+        n = len(self.db.datos.get(self.nombre, {}))
+
+        class _Agg:
+            def get(self_inner):
+                return [[type("V", (), {"value": n})()]]
+        return _Agg()
+
+
+class _Lote:
+    def __init__(self):
+        self.ops = []
+
+    def set(self, ref, doc):
+        self.ops.append(lambda: ref.set(doc))
+
+    def update(self, ref, cambios):
+        self.ops.append(lambda: ref.update(cambios))
+
+    def delete(self, ref):
+        self.ops.append(ref.delete)
+
+    def commit(self):
+        for op in self.ops:
+            op()
+
+
+class FirestoreFalso:
+    """Firestore en memoria con las operaciones que usa nube.py."""
+    def __init__(self, fallar=False):
+        self.datos, self.fallar = {}, fallar
+
+    def collection(self, nombre):
+        if self.fallar:
+            raise ConnectionError("sin conexión")
+        return _Col(self, nombre)
+
+    def batch(self):
+        if self.fallar:
+            raise ConnectionError("sin conexión")
+        return _Lote()
+
+
+from django.test import override_settings  # noqa: E402
+from unittest import mock  # noqa: E402
+
+from . import nube  # noqa: E402
+
+
+@override_settings(RG_FIREBASE=True)
+class FirebaseTests(BaseRG):
+    def setUp(self):
+        self.db = FirestoreFalso()
+        parche = mock.patch.object(nube, "cliente", return_value=self.db)
+        parche.start()
+        self.addCleanup(parche.stop)
+
+    def test_registro_copia_producto_y_auditoria_tras_el_commit(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            p = servicios.agregar_producto("Gel", "Lumière", "Desc", 7, hoy() + timedelta(days=90), self.admin)
+        doc = self.db.datos["productos"][str(p.id)]
+        self.assertEqual((doc["codigo"], doc["stock_actual"], doc["esta_bloqueado"]), (p.codigo, 7, False))
+        reg = next(d for d in self.db.datos["auditoria_registro"].values() if d["producto_id"] == p.id)
+        self.assertEqual((reg["cantidad_registrada"], reg["usuario_nombre"]), (7, "Ana López"))
+        self.assertIsNotNone(reg["fecha_registro"].tzinfo)
+
+    def test_ajuste_copia_variacion_y_stock(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            servicios.ajustar_stock(self.vigente.id, -1, "Uso interno", self.admin)
+        self.assertEqual(self.db.datos["productos"][str(self.vigente.id)]["stock_actual"], 3)
+        (mov,) = self.db.datos["auditoria_edicion"].values()
+        self.assertEqual((mov["cantidad_ajustada"], mov["motivo"], mov["producto_codigo"]),
+                         (-1, "Uso interno", self.vigente.codigo))
+
+    def test_usuario_sin_contrasena(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            u = servicios.agregar_usuario("Nueva", "nueva@rgbeauty.com", "clave12345", "Empleado")
+        doc = self.db.datos["usuarios"][str(u.id)]
+        self.assertNotIn("contrasena", doc)
+        self.assertEqual(doc["rol"], "Empleado")
+
+    def test_eliminar_deja_producto_id_null_y_conserva_nombre(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            servicios.ajustar_stock(self.vigente.id, 2, "Compra", self.admin)
+        with self.captureOnCommitCallbacks(execute=True):
+            servicios.eliminar_producto(Producto.objects.get(id=self.vigente.id))
+        self.assertNotIn(str(self.vigente.id), self.db.datos["productos"])
+        (mov,) = self.db.datos["auditoria_edicion"].values()
+        self.assertEqual((mov["producto_id"], mov["producto_nombre"]), (None, "Sérum"))
+
+    def test_fallo_de_firestore_no_afecta_mysql(self):
+        self.db.fallar = True
+        with self.assertLogs("inventario.nube", "ERROR"):
+            with self.captureOnCommitCallbacks(execute=True):
+                servicios.ajustar_stock(self.vigente.id, 1, "Compra", self.admin)
+        self.assertEqual(Producto.objects.get(id=self.vigente.id).stock_actual, 5)
+
+    def test_sincronizar_y_verificar(self):
+        from django.core.management import call_command
+
+        self.db.datos["productos"] = {"999": {"id": 999}}  # documento huérfano
+        salida = StringIO()
+        call_command("sincronizar_firebase", "--purgar", stdout=salida)
+        self.assertIn("misma cantidad", salida.getvalue())
+        self.assertNotIn("999", self.db.datos["productos"])
+        self.assertEqual(len(self.db.datos["auditoria_registro"]), AuditoriaRegistro.objects.count())
+
+    @override_settings(RG_FIREBASE=False)
+    def test_apagado_no_escribe(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            servicios.ajustar_stock(self.vigente.id, 1, "Compra", self.admin)
+        self.assertEqual(self.db.datos, {})

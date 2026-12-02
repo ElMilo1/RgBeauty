@@ -4,3 +4,7 @@ __pycache__/
 staticfiles/
 .venv/
 .env
+
+# Credenciales de Firebase: nunca al repositorio
+firebase-credenciales.json
+*firebase-adminsdk*.json

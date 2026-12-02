@@ -125,3 +125,11 @@ python manage.py test
 
 Define `RG_SECRET_KEY` (clave larga y secreta), `RG_DEBUG=0` y `RG_ALLOWED_HOSTS` con tu dominio,
 y ejecuta `python manage.py collectstatic`.
+
+## Copia en Cloud Firestore (opcional)
+
+La aplicación puede copiar cada operación en Cloud Firestore después de que MySQL la confirma.
+Se activa con `RG_FIREBASE=1` y la clave de la cuenta de servicio en `firebase-credenciales.json`
+(ese archivo nunca se sube al repositorio). Los pasos, la equivalencia entre tablas y colecciones
+y el comando `python manage.py sincronizar_firebase` están en [docs/firebase.md](docs/firebase.md).
+

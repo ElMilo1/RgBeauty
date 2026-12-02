@@ -1,0 +1,29 @@
+{
+  "usuarios/1": {
+    "id": 1, "nombre": "Ana López", "email": "ana@rgbeauty.com", "rol": "Admin",
+    "sincronizado_en": "Timestamp"
+  },
+  "productos/1": {
+    "id": 1, "codigo": "RG-001", "nombre": "Sérum vitamina C", "marca": "Lumière",
+    "descripcion": "Sérum antioxidante con vitamina C al 15%.", "stock_actual": 3,
+    "fecha_vencimiento": "2026-12-13", "esta_bloqueado": false, "sincronizado_en": "Timestamp"
+  },
+  "auditoria_registro/1": {
+    "id": 1, "cantidad_registrada": 0, "fecha_registro": "Timestamp", "observacion": "Registro inicial",
+    "usuario_id": 1, "usuario_nombre": "Ana López",
+    "producto_id": 1, "producto_codigo": "RG-001", "producto_nombre": "Sérum vitamina C",
+    "sincronizado_en": "Timestamp"
+  },
+  "auditoria_edicion/4": {
+    "id": 4, "cantidad_ajustada": -1, "fecha_ajuste": "Timestamp", "motivo": "Uso interno",
+    "usuario_id": 1, "usuario_nombre": "Ana López",
+    "producto_id": 1, "producto_codigo": "RG-001", "producto_nombre": "Sérum vitamina C",
+    "sincronizado_en": "Timestamp"
+  },
+  "auditoria_edicion/7 (producto eliminado)": {
+    "id": 7, "cantidad_ajustada": 2, "fecha_ajuste": "Timestamp", "motivo": "Compra",
+    "usuario_id": 1, "usuario_nombre": "Ana López",
+    "producto_id": null, "producto_codigo": "RG-006", "producto_nombre": "Tónico facial",
+    "sincronizado_en": "Timestamp"
+  }
+}
