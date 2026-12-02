@@ -1,118 +1,171 @@
 # RG Beauty · Gestión de inventario (Django 6.1)
 
-Frontend completo del sistema RG Beauty, construido con **Django 6.1** y **Bootstrap 5.3**
-a partir del diseño en Figma (Acceso, Resumen, Catálogo, Registrar producto y Ajuste de stock,
-en escritorio y móvil). Reemplaza la interfaz de Streamlit (`app.py`) y conserva la lógica
-de `crud.py`, `auth.py` y la base MySQL de `Script sql.sql`.
+Módulo de inventario de RG Beauty construido con **Django 6.1** y **Bootstrap 5.3** a partir del
+diseño en Figma (Acceso, Resumen, Catálogo, Registrar producto, Ajuste de stock y Auditoría, en
+escritorio y móvil). Reemplaza la interfaz de Streamlit (`app.py`), conserva la lógica de `crud.py`
+y `auth.py` y trabaja sobre la base MySQL del equipo. Opcionalmente copia cada operación en
+**Cloud Firestore** (Firebase).
 
 ## Requisitos
 
-- Python 3.12 o superior (Django 6.1 lo exige)
-- MySQL con la base `RGbeauty` creada con `db/esquema_rgbeauty.sql`
+| Herramienta | Versión | Para qué |
+|---|---|---|
+| Python | 3.12 o superior | Django 6.1 lo exige |
+| MySQL Server y Workbench | 8.x | Base `RGbeauty` (también funciona con MariaDB 10.11) |
+| Dependencias de Python | `requirements.txt` | Django 6.1.3, bcrypt, mysqlclient y firebase-admin |
+| Proyecto de Firebase con Cloud Firestore | — | Solo si se activa la copia en la nube |
+| Navegador e internet | Chrome, Edge o Firefox | Bootstrap, los íconos y la fuente se cargan desde CDN |
 
-## Puesta en marcha (con MySQL)
+## Variables de entorno
 
-```bash
-python -m venv .venv
-.venv\Scripts\activate          # Windows  (en Mac/Linux: source .venv/bin/activate)
-pip install -r requirements.txt
-```
+Ningún secreto está en el código: todo se configura con variables de entorno. La lista completa,
+sin valores, está en `.env.example`.
 
-La clave de MySQL no está en el código: defínela como variable de entorno antes de
-arrancar. En `.env.example` están todas las variables disponibles.
+| Variable | Ejemplo | Descripción |
+|---|---|---|
+| `RG_DB` | `mysql` o `sqlite` | Motor. `sqlite` crea una base local de prueba |
+| `RG_DB_NAME` / `RG_DB_USER` | `RGbeauty` / `root` | Base y usuario de MySQL |
+| `RG_DB_PASSWORD` | *(tu clave)* | Clave de MySQL. No tiene valor por defecto |
+| `RG_DB_HOST` / `RG_DB_PORT` | `localhost` / `3306` | Servidor de MySQL |
+| `RG_SECRET_KEY` | *(clave larga aleatoria)* | Firma de sesiones. Obligatoria con `RG_DEBUG=0` |
+| `RG_DEBUG` | `1` o `0` | `1` en desarrollo, `0` en producción |
+| `RG_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Dominios permitidos |
+| `RG_FIREBASE` | `1` | Activa la copia en Firestore (por defecto apagada) |
+| `RG_FIREBASE_CREDENCIALES` | `C:\ruta\firebase-credenciales.json` | Clave de la cuenta de servicio. Por defecto, `firebase-credenciales.json` en la raíz |
 
-```bash
-set RG_DB_USER=root
-set RG_DB_PASSWORD=tu_clave
-set RG_DB_HOST=localhost
-```
+En Windows se definen con `set VARIABLE=valor`; en Linux y Mac, con `export VARIABLE=valor`.
+Duran mientras esa consola esté abierta.
 
-Luego:
+## Instalación y ejecución con MySQL
 
-```bash
-python manage.py crear_admin      # crea tu primer usuario Admin (si aún no tienes uno)
-python manage.py runserver
-```
+1. Crea la base ejecutando `db/esquema_rgbeauty.sql` en MySQL Workbench. Resultado: el esquema
+   `RGbeauty` con las tablas `Usuarios`, `Productos`, `Auditoria_registro` y `Auditoria_edicion`.
+2. Crea el entorno virtual e instala las dependencias:
 
-Abre http://127.0.0.1:8000. Los usuarios creados antes desde Streamlit siguen sirviendo:
-las contraseñas usan el mismo hash bcrypt.
+   ```bash
+   python -m venv .venv
+   .venv\Scripts\activate             # Linux/Mac: source .venv/bin/activate
+   pip install -r requirements.txt
+   ```
 
-> No hace falta `migrate`: Django trabaja sobre las tablas existentes (`managed = False`)
-> y la sesión se guarda en una cookie firmada, así que no se crean tablas nuevas en `RGbeauty`.
+3. Define la clave de MySQL (y las demás variables si no usas los valores por defecto):
+
+   ```bash
+   set RG_DB_PASSWORD=tu_clave        # Linux/Mac: export RG_DB_PASSWORD=tu_clave
+   ```
+
+4. Crea el primer administrador y arranca:
+
+   ```bash
+   python manage.py crear_admin
+   python manage.py runserver
+   ```
+
+5. Abre http://127.0.0.1:8000 e inicia sesión: debe aparecer el Resumen del inventario.
+
+Los usuarios creados antes desde Streamlit siguen sirviendo, porque las contraseñas usan el mismo
+hash bcrypt.
+
+> No hace falta `migrate`: Django trabaja sobre las tablas existentes (`managed = False`) y la sesión
+> se guarda en una cookie firmada, así que no se crean tablas nuevas en `RGbeauty`.
 
 ## Probar sin MySQL (datos de ejemplo)
 
 ```bash
-set RG_DB=sqlite
+set RG_DB=sqlite                     # Linux/Mac: export RG_DB=sqlite
 python manage.py cargar_demo
 python manage.py runserver
 ```
 
-Entra con `ana@rgbeauty.com` / `rgbeauty2026` (Admin) o `camila@rgbeauty.com` /
-`rgbeauty2026` (Empleado). `cargar_demo` también funciona sobre MySQL si la base está vacía.
+Usuarios ficticios: `ana@rgbeauty.com` (Admin) y `camila@rgbeauty.com` (Empleado), contraseña
+`rgbeauty2026`. `cargar_demo` también funciona sobre MySQL si la base está vacía.
+
+`cargar_demo --forzar` borra los datos y los vuelve a cargar, pero MySQL no reinicia los IDs:
+los productos quedan como RG-009, RG-010… Si necesitas que partan en RG-001 (por ejemplo, para
+repetir el plan de pruebas), vuelve a ejecutar `db/esquema_rgbeauty.sql` antes de `cargar_demo`.
+
+## Copia en Cloud Firestore (opcional)
+
+Con `RG_FIREBASE=1`, después de que MySQL confirma cada operación, `inventario/nube.py` escribe el
+mismo dato en Firestore (colecciones `usuarios`, `productos`, `auditoria_registro` y
+`auditoria_edicion`). MySQL sigue siendo la base principal: si Firestore falla, la operación
+queda guardada igual y el error se anota en el log.
+
+```bash
+set RG_FIREBASE=1
+python manage.py sincronizar_firebase              # copia lo que ya hay en MySQL
+python manage.py sincronizar_firebase --verificar  # compara cantidades en ambas bases
+python manage.py runserver
+```
+
+La clave de la cuenta de servicio (`firebase-credenciales.json`) **nunca se sube al repositorio**
+y ya está en `.gitignore`. Cómo obtenerla, las reglas de seguridad (`firestore.rules`) y la
+equivalencia entre tablas y colecciones están en [docs/firebase.md](docs/firebase.md).
 
 ## Pantallas
 
-| Ruta | Pantalla | Viene de |
+| Ruta | Pantalla | Permiso |
 |---|---|---|
-| `/acceso/` | Acceso con correo y contraseña | `auth.py` |
-| `/` | Resumen: indicadores, notificaciones preventivas, stock | Figma |
-| `/catalogo/` | Catálogo con búsqueda (nombre, marca o código RG-001), filtro por marca y estado | Buscar producto |
-| `/productos/nuevo/` | Registrar producto (+ auditoría de registro) | `agregar_producto` |
-| `/productos/<id>/editar/` | Editar nombre, marca y descripción (fecha no editable) | `editar_producto` |
-| `/productos/<id>/eliminar/` | Eliminar (solo Admin, con confirmación) | `eliminar_producto` |
-| `/ajuste/` | Ajuste de stock: sumar/restar, motivo, vista previa y auditoría | `editar_producto` |
-| `/auditoria/` | Auditoría: todos los cambios de stock con stock inicial y final, fecha, hora y usuario | `Auditoria_registro` / `Auditoria_edicion` |
-| `/usuarios/` | Crear usuarios con contraseña cifrada (solo Admin) | `agregar_usuario` |
+| `/acceso/` | Acceso con correo y contraseña | Público |
+| `/` | Resumen: indicadores, notificaciones preventivas y stock | Sesión |
+| `/catalogo/` | Catálogo con búsqueda en tiempo real (nombre, marca o código RG-001), filtro por marca y estado | Sesión |
+| `/productos/nuevo/` | Registrar producto (crea también la auditoría de registro) | Sesión |
+| `/productos/<id>/editar/` | Editar nombre, marca y descripción (la fecha no se edita) | Sesión |
+| `/productos/<id>/eliminar/` | Eliminar, con confirmación | Admin |
+| `/ajuste/` | Ajuste de stock: sumar o restar, motivo, vista previa y auditoría del producto | Sesión |
+| `/auditoria/` | Historial de cambios de stock con stock antes y después, fecha, hora y usuario | Sesión |
+| `/usuarios/` | Crear usuarios con contraseña cifrada | Admin |
 
 ## Reglas del negocio
 
 - Un producto se **bloquea** cuando la fecha actual sobrepasa su vencimiento (igual que en
-  `crud.py`). El bloqueo se revisa cada vez que se abre el resumen, el catálogo o el ajuste.
+  `crud.py`). El bloqueo se revisa cada vez que se abre el Resumen, el Catálogo o el Ajuste.
 - Los productos vencidos **no admiten ajustes** de stock.
 - **Stock bajo**: productos vigentes con 5 unidades o menos.
 - **Por vencer**: aviso con 30 días de anticipación.
-- Cada registro, edición y ajuste queda en `Auditoria_registro` / `Auditoria_edicion`
-  a nombre del usuario con sesión iniciada (ya no se usa el usuario simulado `id = 1`).
+- Cada registro, edición y ajuste queda en `Auditoria_registro` / `Auditoria_edicion` a nombre
+  del usuario con sesión iniciada.
 
 Estos valores se cambian en `rgbeauty/settings.py` (`RG_STOCK_CRITICO`, `RG_DIAS_AVISO`, `RG_SEDE`).
 
 ### Cambio respecto a `crud.py`
 
-En `Auditoria_edicion.cantidad_ajustada` se guarda la **variación** del movimiento
-(+2, −1…) en lugar del stock nuevo, para poder mostrar "2 → 4 unidades" en el registro de
-auditoría. Las ediciones de datos sin cambio de stock se guardan con `0` y motivo
-"Edición de datos". Los movimientos antiguos guardados con el formato anterior se verán
-con cifras de "antes → después" incorrectas.
+En `Auditoria_edicion.cantidad_ajustada` se guarda la **variación** del movimiento (+2, −1…) en
+lugar del stock nuevo, para poder mostrar "2 → 4 unidades" en la auditoría. Las ediciones de datos
+sin cambio de stock se guardan con `0` y motivo "Edición de datos". Los movimientos antiguos
+guardados con el formato anterior se ven con cifras de "antes → después" incorrectas.
 
 ### Hora de los cambios
 
-`fecha_ajuste` y `fecha_registro` pasaron de `DATE` a `DATETIME(6)` para guardar también la hora
-(en hora de Chile). Si tu base se creó antes, actualízala una vez (no borra datos):
+`fecha_ajuste` y `fecha_registro` son `DATETIME(6)` para guardar también la hora (en hora de Chile).
+Si tu base se creó cuando eran `DATE`, actualízala una vez (no borra datos):
 
 ```bash
-python manage.py actualizar_bd     # MySQL o SQLite (con set RG_DB=sqlite)
+python manage.py actualizar_bd
 ```
 
-En MySQL también puedes ejecutar `db/migracion_hora_auditoria.sql` desde Workbench.
-Los cambios antiguos quedan a las 00:00 y en Auditoría se ven con hora "—".
+En MySQL también puedes ejecutar `db/migracion_hora_auditoria.sql` desde Workbench. Los cambios
+antiguos quedan a las 00:00 y en Auditoría se ven con hora "—".
 
-## Estructura
+## Respaldo y restauración
 
+```bash
+mysqldump -u root -p RGbeauty > respaldo_rgbeauty_AAAAMMDD.sql
+mysql -u root -p RGbeauty < respaldo_rgbeauty_AAAAMMDD.sql
 ```
-rgbeauty/            configuración (settings, urls)
-inventario/
-  models.py          tablas existentes de MySQL
-  servicios.py       lógica de crud.py (con transacciones)
-  sesion.py          inicio de sesión bcrypt (auth.py) y permisos
-  forms.py, views.py, urls.py
-  templatetags/rg.py fechas en español, insignias de estado
-  management/commands/  cargar_demo, crear_admin
-templates/           pantallas (Bootstrap 5.3 + Bootstrap Icons)
-static/css/rg.css    colores y estilos del diseño
-static/js/ajuste.js  vista previa en vivo del ajuste
-db/esquema_rgbeauty.sql
-```
+
+Si usas Firestore, después de restaurar ejecuta `python manage.py sincronizar_firebase --purgar`
+para que la copia en la nube quede igual a MySQL.
+
+## Desarrollo y producción
+
+| Aspecto | Desarrollo | Producción |
+|---|---|---|
+| `RG_DEBUG` | `1` (errores detallados) | `0` (mensajes genéricos) |
+| `RG_SECRET_KEY` | Clave local de desarrollo | Obligatoria: sin ella la aplicación no arranca |
+| Cookies | Sin HTTPS | Solo por HTTPS (`SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`) |
+| Servidor | `python manage.py runserver` | Servidor WSGI (por ejemplo, Gunicorn) detrás de HTTPS, después de `python manage.py collectstatic` |
+| Base de datos | MySQL local o SQLite | MySQL administrado en la nube, más Firestore si se activa |
 
 ## Pruebas
 
@@ -121,15 +174,32 @@ set RG_DB=sqlite
 python manage.py test
 ```
 
-## Antes de publicar
+Son 23 pruebas: acceso y permisos, reglas de stock y vencimiento, pantallas, auditoría, el comando
+`actualizar_bd` y la copia en Firestore (esta última con un Firestore simulado en memoria, así que
+no necesitan conexión ni credenciales).
 
-Define `RG_SECRET_KEY` (clave larga y secreta), `RG_DEBUG=0` y `RG_ALLOWED_HOSTS` con tu dominio,
-y ejecuta `python manage.py collectstatic`.
+## Estructura
 
-## Copia en Cloud Firestore (opcional)
-
-La aplicación puede copiar cada operación en Cloud Firestore después de que MySQL la confirma.
-Se activa con `RG_FIREBASE=1` y la clave de la cuenta de servicio en `firebase-credenciales.json`
-(ese archivo nunca se sube al repositorio). Los pasos, la equivalencia entre tablas y colecciones
-y el comando `python manage.py sincronizar_firebase` están en [docs/firebase.md](docs/firebase.md).
-
+```
+rgbeauty/                configuración (settings, urls)
+inventario/
+  models.py              tablas existentes de MySQL
+  servicios.py           reglas de negocio de crud.py, con transacciones
+  nube.py                copia en Cloud Firestore después de cada operación
+  sesion.py              inicio de sesión bcrypt (auth.py) y permisos por rol
+  forms.py, views.py, urls.py
+  templatetags/rg.py     fechas en español e insignias de estado
+  management/commands/   cargar_demo, crear_admin, actualizar_bd, sincronizar_firebase
+  tests.py               pruebas automáticas
+  test_runner.py         crea las tablas en la base de pruebas
+templates/               pantallas (Bootstrap 5.3 + Bootstrap Icons)
+static/css/rg.css        colores y estilos del diseño
+static/js/               vista previa del ajuste y búsqueda en tiempo real
+db/
+  esquema_rgbeauty.sql          creación del esquema MySQL
+  migracion_hora_auditoria.sql  DATE -> DATETIME(6) en bases antiguas
+  firestore_ejemplo.json        ejemplo de documento por colección
+docs/firebase.md         integración con Firestore paso a paso
+firestore.rules          reglas de seguridad de Firestore
+.env.example             variables de entorno, sin valores
+```
