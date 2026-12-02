@@ -18,8 +18,8 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-La conexión usa los mismos datos que `database.py` (localhost, base `RGbeauty`, usuario
-`root`, clave `123456`). Si los tuyos son otros, defínelos antes de arrancar:
+La clave de MySQL no está en el código: defínela como variable de entorno antes de
+arrancar. En `.env.example` están todas las variables disponibles.
 
 ```bash
 set RG_DB_USER=root

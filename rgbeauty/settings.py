@@ -1,9 +1,8 @@
 """
 Configuración de RG Beauty · Gestión de inventario (Django 6.1).
 
-La base de datos por defecto es la misma MySQL que usaba el proyecto original
-(database.py): host localhost, base RGbeauty, usuario root.
-Todo se puede cambiar con variables de entorno (ver README.md).
+Los secretos (clave de MySQL y SECRET_KEY) se leen desde variables de entorno
+y no se guardan en el repositorio. Ver .env.example y README.md.
 """
 
 import os
@@ -11,11 +10,12 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = os.environ.get(
-    "RG_SECRET_KEY",
-    "dev-solo-local-cambiar-en-produccion-rgbeauty-2026",
-)
 DEBUG = os.environ.get("RG_DEBUG", "1") == "1"
+SECRET_KEY = os.environ.get("RG_SECRET_KEY", "")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise RuntimeError("Define RG_SECRET_KEY antes de ejecutar en producción.")
+    SECRET_KEY = "solo-desarrollo-local-no-usar-en-produccion"
 ALLOWED_HOSTS = os.environ.get("RG_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 
 INSTALLED_APPS = [
@@ -69,7 +69,7 @@ else:
             "ENGINE": "django.db.backends.mysql",
             "NAME": os.environ.get("RG_DB_NAME", "RGbeauty"),
             "USER": os.environ.get("RG_DB_USER", "root"),
-            "PASSWORD": os.environ.get("RG_DB_PASSWORD", "123456"),
+            "PASSWORD": os.environ.get("RG_DB_PASSWORD", ""),
             "HOST": os.environ.get("RG_DB_HOST", "localhost"),
             "PORT": os.environ.get("RG_DB_PORT", "3306"),
             "OPTIONS": {"charset": "utf8mb4"},
@@ -85,6 +85,10 @@ DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
 SESSION_ENGINE = "django.contrib.sessions.backends.signed_cookies"
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 14  # "Recordarme": 14 días
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+X_FRAME_OPTIONS = "DENY"
+SECURE_CONTENT_TYPE_NOSNIFF = True
 MESSAGE_STORAGE = "django.contrib.messages.storage.cookie.CookieStorage"
 
 # --- Idioma y zona horaria ---------------------------------------------------
