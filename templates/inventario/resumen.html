@@ -37,7 +37,7 @@
     <section class="rg-card" aria-labelledby="tNotif">
       <div class="p-3 px-lg-4 pt-lg-4">
         <div class="d-flex justify-content-between align-items-center">
-          <h2 id="tNotif" class="h2-card fs-6 fw-normal mb-0" style="font-size:1.05rem!important">Notificaciones preventivas</h2>
+          <h2 id="tNotif" class="h2-card mb-0">Notificaciones preventivas</h2>
           <span class="rg-contador" aria-label="{{ notificaciones|length }} avisos">{{ notificaciones|length }}</span>
         </div>
         <p class="small-xs text-secondary mt-2 mb-0">
@@ -71,7 +71,7 @@
 
   <div class="col-12 col-lg-4 d-flex flex-column gap-3">
     <section class="rg-card rg-card-body" aria-labelledby="tStock">
-      <h2 id="tStock" class="h2-card" style="font-size:1.05rem">Una mirada a tu stock</h2>
+      <h2 id="tStock" class="h2-card">Una mirada a tu stock</h2>
       <div class="d-flex align-items-baseline gap-2 mt-3">
         <span style="font-size:2.3rem;font-weight:500">{{ unidades_total }}</span>
         <span class="small-xs text-secondary">unidades en inventario</span>
@@ -89,7 +89,7 @@
     </section>
 
     <section class="rg-card rg-card-rosa rg-card-body" aria-labelledby="tAcc">
-      <h2 id="tAcc" class="h2-card" style="font-size:1rem">Todo en su lugar</h2>
+      <h2 id="tAcc" class="h2-card">Todo en su lugar</h2>
       <p class="small-xs text-secondary mt-2">Registra una entrada o deja constancia de un movimiento.</p>
       <a href="{% url 'inventario:registrar' %}" class="btn btn-primary w-100 mb-2">+ Registrar Producto</a>
       <a href="{% url 'inventario:ajuste' %}" class="btn btn-outline-secondary w-100"><i class="bi bi-sliders me-2"></i>Ajustar stock</a>

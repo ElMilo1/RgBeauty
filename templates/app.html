@@ -1,16 +1,13 @@
 {% extends "base.html" %}
-{% load rg %}
+{% load rg static %}
 {% block cuerpo %}
 <div class="rg-app">
 
   {# ---------- Barra lateral (escritorio) ---------- #}
   <aside class="rg-sidebar d-none d-lg-flex" aria-label="Navegación principal">
-    <a href="{% url 'inventario:resumen' %}" class="d-flex align-items-center gap-2 text-reset text-decoration-none">
-      <span class="rg-monograma">RG</span>
-      <span>
-        <span class="rg-marca-nombre d-block">RG Beauty</span>
-        <span class="rg-marca-sub">Gestión de inventario</span>
-      </span>
+    <a href="{% url 'inventario:resumen' %}" class="rg-logo">
+      <img src="{% static 'img/marca/logo-horizontal-rosa.svg' %}" alt="RG Beauty Spa" width="188" height="57">
+      <span class="rg-marca-sub d-block mt-2">Gestión de inventario</span>
     </a>
 
     <div class="rg-sede mt-4">
@@ -36,7 +33,7 @@
     </nav>
 
     <div class="rg-consejo">
-      <i class="bi bi-shield-check" aria-hidden="true"></i>
+      <span class="rg-consejo-icono"><img src="{% static 'img/marca/diamante-blanco.svg' %}" alt=""></span>
       <p class="mt-2 mb-2" style="font-size:.85rem">Cuidar también es prevenir.</p>
       <p class="small-xs text-secondary mb-0">Revisa las fechas y mantén tus productos siempre al día.</p>
     </div>
@@ -54,9 +51,8 @@
     {# ---------- Cabecera móvil ---------- #}
     <header class="rg-topbar-movil d-lg-none">
       <div class="d-flex align-items-center justify-content-between px-3 pt-3 pb-2">
-        <a href="{% url 'inventario:resumen' %}" class="d-flex align-items-center gap-2 text-reset text-decoration-none">
-          <span class="rg-monograma" style="width:34px;height:34px">RG</span>
-          <span class="fs-6">RG Beauty</span>
+        <a href="{% url 'inventario:resumen' %}" class="rg-logo rg-logo-movil">
+          <img src="{% static 'img/marca/logo-horizontal-rosa.svg' %}" alt="RG Beauty Spa" width="112" height="34">
         </a>
         <div class="dropdown">
           <button class="rg-avatar border-0" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Menú de la cuenta">{{ usuario.iniciales }}</button>
@@ -106,7 +102,7 @@
     </main>
 
     <footer class="d-lg-none border-top bg-white px-3 py-3 d-flex justify-content-between small-xs text-secondary">
-      <span>© {% now "Y" %} RG Beauty</span>
+      <span>© {% now "Y" %} RG Beauty Spa</span>
       <a href="#" class="rg-link" data-bs-toggle="modal" data-bs-target="#modalAyuda">Ayuda</a>
     </footer>
   </div>
@@ -129,7 +125,7 @@
         </ul>
       </div>
       <div class="modal-footer border-0 pt-0">
-        <span class="small-xs text-secondary me-auto">¿Algo más? Contacta a la administración de RG Beauty.</span>
+        <span class="small-xs text-secondary me-auto">¿Algo más? Contacta a la administración de RG Beauty Spa.</span>
         <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Entendido</button>
       </div>
     </div>

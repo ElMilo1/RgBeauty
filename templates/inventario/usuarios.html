@@ -8,7 +8,7 @@
 <div class="row g-4">
   <div class="col-12 col-xl-7">
     <section class="rg-card overflow-hidden" aria-labelledby="tLista">
-      <div class="p-3 p-lg-4"><h2 id="tLista" class="h2-card" style="font-size:1.05rem">Equipo</h2>
+      <div class="p-3 p-lg-4"><h2 id="tLista" class="h2-card">Equipo</h2>
         <p class="small-xs text-secondary mt-2 mb-0">{{ lista|length }} cuenta{{ lista|length|pluralize }} con acceso al inventario.</p></div>
       <div class="table-responsive">
         <table class="table rg-tabla">
@@ -30,7 +30,7 @@
   <div class="col-12 col-xl-5">
     <form method="post" class="rg-card" novalidate>
       {% csrf_token %}
-      <div class="rg-card-header"><h2 class="h2-card" style="font-size:1.05rem">Añadir usuario</h2>
+      <div class="rg-card-header"><h2 class="h2-card">Añadir usuario</h2>
         <p class="small-xs text-secondary mt-2 mb-0">Todos los campos con * son obligatorios.</p></div>
       <div class="rg-card-body d-grid gap-3">
         {% include "partials/campo.html" with campo=form.nombre %}

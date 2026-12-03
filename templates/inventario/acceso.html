@@ -1,17 +1,15 @@
 {% extends "base.html" %}
+{% load static %}
 {% block titulo %}Acceso{% endblock %}
 {% block cuerpo %}
 <div class="rg-acceso">
-  <section class="rg-acceso-panel" aria-label="RG Beauty">
-    <div class="d-flex align-items-center gap-2">
-      <span class="rg-monograma" style="background:transparent">RG</span>
-      <span>
-        <span class="rg-marca-nombre d-block">RG Beauty</span>
-        <span class="rg-marca-sub">Gestión de inventario</span>
-      </span>
+  <section class="rg-acceso-panel" aria-label="RG Beauty Spa">
+    <div>
+      <img class="rg-acceso-logo" src="{% static 'img/marca/logo-vertical-rosa.svg' %}" alt="RG Beauty Spa" width="210" height="191">
+      <span class="rg-marca-sub d-block mt-3">Gestión de inventario</span>
     </div>
 
-    <p class="rg-eyebrow text-secondary mt-5 mb-3">Belleza en cada detalle</p>
+    <p class="rg-eyebrow text-secondary mt-4 mb-3">Belleza en cada detalle</p>
     <h1>Tu inventario,<br>en buenas<br>manos.</h1>
     <p class="text-secondary mt-4 mb-0" style="max-width:26rem;line-height:1.7;font-size:.95rem">
       Menos pendientes, más tiempo para cuidar. Un espacio para gestionar los productos que hacen especial tu trabajo.
@@ -30,7 +28,7 @@
     <div class="rg-acceso-form">
       <p class="rg-eyebrow fw-semibold mb-2" style="color:var(--rg-rosa-oscuro)">Tu espacio de gestión</p>
       <h2>Qué gusto verte de nuevo.</h2>
-      <p class="text-secondary small mb-4">Accede a RG Beauty y cuida cada detalle de tu inventario.</p>
+      <p class="text-secondary small mb-4">Accede a RG Beauty Spa y cuida cada detalle de tu inventario.</p>
 
       {% if error %}
       <div class="rg-alerta mb-3" role="alert">
@@ -71,16 +69,16 @@
         </div>
         <div class="collapse" id="olvide">
           <div class="rg-aviso rg-aviso-alerta mb-3"><i class="bi bi-info-circle"></i>
-            Pide a la administración de RG Beauty que restablezca tu contraseña desde Usuarios.</div>
+            Pide a la administración de RG Beauty Spa que restablezca tu contraseña desde Usuarios.</div>
         </div>
         <button class="btn btn-primary w-100" type="submit"><i class="bi bi-arrow-right me-2" aria-hidden="true"></i>Acceder al inventario</button>
         <p class="text-center small-xs text-secondary mt-3 mb-0"><i class="bi bi-shield-check me-1"></i>Acceso seguro para tu equipo</p>
       </form>
 
       <hr class="my-4">
-      <p class="text-center small-xs text-secondary mb-0">¿Necesitas ayuda para entrar?<br>Contacta a la administración de RG Beauty.</p>
+      <p class="text-center small-xs text-secondary mb-0">¿Necesitas ayuda para entrar?<br>Contacta a la administración de RG Beauty Spa.</p>
     </div>
-    <p class="text-center small-xs text-secondary mt-4 mb-2">© {% now "Y" %} RG Beauty · Todos los derechos reservados</p>
+    <p class="text-center small-xs text-secondary mt-4 mb-2">© {% now "Y" %} RG Beauty Spa · Todos los derechos reservados</p>
   </section>
 </div>
 {% endblock %}

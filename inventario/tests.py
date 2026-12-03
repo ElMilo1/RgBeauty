@@ -89,6 +89,22 @@ class PantallasTests(BaseRG):
             self.assertEqual(self.client.get(reverse(f"inventario:{nombre}")).status_code, 200, nombre)
         self.assertEqual(self.client.get(reverse("inventario:editar", args=[self.vigente.id])).status_code, 200)
 
+    def test_identidad_de_marca(self):
+        """Logo, favicon y tipografías de RG Beauty Spa en el acceso y dentro de la app."""
+        from django.contrib.staticfiles import finders
+
+        acceso = self.client.get(reverse("inventario:acceso"))
+        self.assertContains(acceso, "img/marca/logo-vertical-rosa.svg")
+        self.assertContains(acceso, "favicon.ico")
+        self.assertContains(acceso, "css/fuentes.css")
+        self.assertNotContains(acceso, "fonts.googleapis.com")
+        self.entrar()
+        self.assertContains(self.client.get(reverse("inventario:resumen")), "img/marca/logo-horizontal-rosa.svg")
+        for ruta in ["favicon.ico", "img/marca/logo-vertical-rosa.svg", "img/marca/logo-horizontal-rosa.svg",
+                     "img/marca/diamante-rosa.svg", "img/marca/apple-touch-icon.png",
+                     "fuentes/poppins-latin-400-normal.woff2", "fuentes/cormorant-garamond-latin-500-normal.woff2"]:
+            self.assertIsNotNone(finders.find(ruta), ruta)
+
     def test_filtros_catalogo(self):
         servicios.agregar_producto("Aceite", "Essenza", "Desc", 20, hoy() + timedelta(days=200), self.admin)
         self.entrar()

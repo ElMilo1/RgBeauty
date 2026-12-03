@@ -1,0 +1,9 @@
+/* Tipografías de la marca, servidas desde el propio sitio (licencia SIL OFL, ver static/fuentes/).
+   Párrafos: Poppins, la del manual de marca.
+   Títulos: el manual usa FreightBig Pro (licencia comercial). Si está instalada en el equipo se usa;
+   si no, Cormorant Garamond, una serif de alto contraste parecida. */
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fuentes/poppins-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fuentes/poppins-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 600; font-display: swap; src: url("../fuentes/poppins-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-style: normal; font-weight: 500; font-display: swap; src: url("../fuentes/cormorant-garamond-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-style: normal; font-weight: 600; font-display: swap; src: url("../fuentes/cormorant-garamond-latin-600-normal.woff2") format("woff2"); }

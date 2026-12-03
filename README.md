@@ -1,6 +1,6 @@
-# RG Beauty · Gestión de inventario (Django 6.1)
+# RG Beauty Spa · Gestión de inventario (Django 6.1)
 
-Módulo de inventario de RG Beauty construido con **Django 6.1** y **Bootstrap 5.3** a partir del
+Módulo de inventario de RG Beauty Spa construido con **Django 6.1** y **Bootstrap 5.3** a partir del
 diseño en Figma (Acceso, Resumen, Catálogo, Registrar producto, Ajuste de stock y Auditoría, en
 escritorio y móvil). Reemplaza la interfaz de Streamlit (`app.py`), conserva la lógica de `crud.py`
 y `auth.py` y trabaja sobre la base MySQL del equipo. Opcionalmente copia cada operación en
@@ -172,6 +172,27 @@ para que la copia en la nube quede igual a MySQL.
 | Servidor | `python manage.py runserver` | Servidor WSGI (por ejemplo, Gunicorn) detrás de HTTPS, después de `python manage.py collectstatic` |
 | Base de datos | MySQL local o SQLite | MySQL administrado en la nube, más Firestore si se activa |
 
+## Identidad visual
+
+La interfaz usa el manual de marca de RG Beauty Spa (diseño de Vanessa Robles):
+
+| Elemento | Uso en la app |
+|---|---|
+| Rosa `#ca8c91` (C18 M50 Y30 K5) | Logo, avatar, íconos de la pantalla de acceso, bordes y barras |
+| Beige `#e1d5c9` (C13 M17 Y21) | Panel de acceso, encabezados de tabla, pie de tarjetas |
+| Salvia `#c2d0b7` (C28 M11 Y32) | Recuadro de consejo y estado «Disponible» |
+| Carbón `#333333` | Texto |
+| Poppins | Párrafos, formularios y tablas |
+| FreightBig Pro | Títulos; si no está instalada se usa Cormorant Garamond, que es libre |
+
+El rosa de marca sobre blanco tiene un contraste de 2,7:1, bajo el mínimo de 4,5:1 que pide WCAG AA
+para texto. Por eso botones y enlaces usan tonos más oscuros del mismo rosa (`#9e5a61`, 5,1:1, y
+`#8e4c54`, 6,3:1), definidos en `static/css/rg.css`.
+
+Los logos están en `static/img/marca/` en SVG (rosa, carbón y blanco, horizontal y vertical) y en
+PNG para documentos. El favicon es el ícono circular del manual. Las fuentes se sirven desde
+`static/fuentes/` (licencia SIL OFL), así que la app no depende de Google Fonts.
+
 ## Pruebas
 
 ```bash
@@ -179,7 +200,7 @@ set RG_DB=sqlite
 python manage.py test
 ```
 
-Son 29 pruebas: acceso, permisos y límite de intentos, reglas de stock y vencimiento, pantallas,
+Son 30 pruebas: acceso, permisos y límite de intentos, reglas de stock y vencimiento, pantallas e identidad de marca,
 auditoría, los comandos `actualizar_bd` y `cargar_demo`, y la copia en Firestore (esta última con
 un Firestore simulado en memoria, así que no necesitan conexión ni credenciales).
 
@@ -198,7 +219,10 @@ inventario/
   tests.py               pruebas automáticas
   test_runner.py         crea las tablas en la base de pruebas
 templates/               pantallas (Bootstrap 5.3 + Bootstrap Icons)
-static/css/rg.css        colores y estilos del diseño
+static/css/rg.css        paleta y estilos de la marca
+static/css/fuentes.css   Poppins y Cormorant Garamond servidas localmente
+static/img/marca/        logos, diamante y favicon de RG Beauty Spa
+static/fuentes/          archivos de fuentes y sus licencias
 static/js/               vista previa del ajuste y búsqueda en tiempo real
 db/
   esquema_rgbeauty.sql          creación del esquema MySQL
