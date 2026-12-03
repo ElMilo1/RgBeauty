@@ -12,7 +12,7 @@ from . import servicios
 from .forms import AccesoForm, AjusteForm, EditarProductoForm, ProductoForm, UsuarioForm
 from .models import Producto, Usuario
 from .sesion import (
-    autenticar, cerrar_sesion, iniciar_sesion, requiere_admin, requiere_sesion,
+    acceso_bloqueado, autenticar, limpiar_fallos, registrar_fallo, cerrar_sesion, iniciar_sesion, requiere_admin, requiere_sesion,
     usuario_actual,
 )
 
@@ -25,13 +25,21 @@ def acceso(request):
     form = AccesoForm(request.POST or None)
     error = None
     if request.method == "POST" and form.is_valid():
-        usuario = autenticar(form.cleaned_data["email"], form.cleaned_data["password"])
-        if usuario:
-            iniciar_sesion(request, usuario, form.cleaned_data["recordar"])
-            if not url_has_allowed_host_and_scheme(siguiente, {request.get_host()}):
-                siguiente = ""
-            return redirect(siguiente or "inventario:resumen")
-        error = "El correo o la contraseña no coinciden. Revisa los datos e intenta de nuevo."
+        email = form.cleaned_data["email"]
+        if acceso_bloqueado(request, email):
+            minutos = settings.RG_BLOQUEO_SEGUNDOS // 60
+            error = (f"Hubo demasiados intentos fallidos con este correo. Espera {minutos} minutos "
+                     "o pide a la administración que revise tu cuenta.")
+        else:
+            usuario = autenticar(email, form.cleaned_data["password"])
+            if usuario:
+                limpiar_fallos(request, email)
+                iniciar_sesion(request, usuario, form.cleaned_data["recordar"])
+                if not url_has_allowed_host_and_scheme(siguiente, {request.get_host()}):
+                    siguiente = ""
+                return redirect(siguiente or "inventario:resumen")
+            registrar_fallo(request, email)
+            error = "El correo o la contraseña no coinciden. Revisa los datos e intenta de nuevo."
     return render(request, "inventario/acceso.html",
                   {"form": form, "error": error, "siguiente": siguiente})
 

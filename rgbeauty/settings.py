@@ -107,6 +107,8 @@ RG_SEDE = os.environ.get("RG_SEDE", "Estética · Sede principal")
 RG_STOCK_CRITICO = 5      # Stock bajo: 5 unidades o menos en productos vigentes
 RG_DIAS_AVISO = 30        # Aviso de vencimiento con 30 días de anticipación
 RG_POR_PAGINA = 10
+RG_MAX_INTENTOS = 5         # intentos fallidos de acceso antes de bloquear
+RG_BLOQUEO_SEGUNDOS = 15 * 60  # duración del bloqueo
 
 # --- Cloud Firestore (Firebase) ----------------------------------------------
 # RG_FIREBASE=1 activa la copia en Firestore. La credencial es el JSON de la

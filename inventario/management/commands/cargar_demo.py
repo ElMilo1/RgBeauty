@@ -1,3 +1,5 @@
+import os
+import secrets
 from datetime import timedelta
 
 from django.core.management.base import BaseCommand, CommandError
@@ -32,13 +34,17 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--forzar", action="store_true",
-                            help="Borra los datos existentes antes de cargar.")
+                            help="Borra los datos existentes y reinicia los IDs antes de cargar.")
+        parser.add_argument("--clave",
+                            help="Contraseña de los usuarios de prueba. Si no se indica, se usa RG_DEMO_CLAVE "
+                                 "o se genera una al azar (se muestra solo en esta consola).")
 
     def handle(self, *args, **opts):
         existentes = set(connection.introspection.table_names())
-        with connection.schema_editor() as editor:
-            for modelo in MODELOS:
-                if modelo._meta.db_table not in existentes:
+        faltantes = [m for m in MODELOS if m._meta.db_table not in existentes]
+        if faltantes:
+            with connection.schema_editor() as editor:
+                for modelo in faltantes:
                     editor.create_model(modelo)
                     self.stdout.write(f"  Tabla creada: {modelo._meta.db_table}")
 
@@ -49,14 +55,17 @@ class Command(BaseCommand):
             AuditoriaRegistro.objects.all().delete()
             Producto.objects.all().delete()
             Usuario.objects.all().delete()
+            self._reiniciar_ids()
+
+        clave = opts["clave"] or os.environ.get("RG_DEMO_CLAVE") or secrets.token_urlsafe(9)
 
         with transaction.atomic():
             ana = Usuario.objects.create(
                 nombre="Ana López", email="ana@rgbeauty.com",
-                contrasena=hashear_contrasena("rgbeauty2026"), rol=Usuario.ROL_ADMIN)
+                contrasena=hashear_contrasena(clave), rol=Usuario.ROL_ADMIN)
             Usuario.objects.create(
                 nombre="Camila Rojas", email="camila@rgbeauty.com",
-                contrasena=hashear_contrasena("rgbeauty2026"), rol=Usuario.ROL_EMPLEADO)
+                contrasena=hashear_contrasena(clave), rol=Usuario.ROL_EMPLEADO)
 
             d = hoy()
             ahora = timezone.now()
@@ -77,5 +86,20 @@ class Command(BaseCommand):
                     p.save(update_fields=["stock_actual"])
 
         self.stdout.write(self.style.SUCCESS(
-            "Datos de ejemplo listos. Entra con ana@rgbeauty.com / rgbeauty2026 (Admin) "
-            "o camila@rgbeauty.com / rgbeauty2026 (Empleado)."))
+            "Datos de ejemplo listos. Usuarios: ana@rgbeauty.com (Admin) y camila@rgbeauty.com (Empleado)."))
+        if not (opts["clave"] or os.environ.get("RG_DEMO_CLAVE")):
+            self.stdout.write(f"Contraseña de prueba generada para esta carga: {clave}")
+            self.stdout.write("Anótala ahora: no se guarda en ningún archivo.")
+
+    def _reiniciar_ids(self):
+        """Que los IDs vuelvan a partir en 1 (RG-001) después de --forzar."""
+        tablas = [m._meta.db_table for m in MODELOS]
+        with connection.cursor() as cur:
+            if connection.vendor == "mysql":
+                for t in tablas:
+                    cur.execute(f"ALTER TABLE `{t}` AUTO_INCREMENT = 1")
+            elif connection.vendor == "sqlite":
+                cur.execute("SELECT name FROM sqlite_master WHERE name = 'sqlite_sequence'")
+                if cur.fetchone():
+                    marcas = ", ".join(["%s"] * len(tablas))
+                    cur.execute(f"DELETE FROM sqlite_sequence WHERE name IN ({marcas})", tablas)

@@ -39,7 +39,7 @@
           {% include "partials/campo.html" with campo=form.descripcion clase="col-12" %}
           {% if modo == 'registrar' %}
             {% include "partials/campo.html" with campo=form.stock clase="col-12 col-md-6" ayuda="Número de unidades al ingresar al inventario." %}
-            {% include "partials/campo.html" with campo=form.fecha_vencimiento clase="col-12 col-md-6" ayuda="Si la fecha ya pasó, el producto quedará bloqueado." %}
+            {% include "partials/campo.html" with campo=form.fecha_vencimiento clase="col-12 col-md-6" requerido=True ayuda="Si la fecha ya pasó, el producto quedará bloqueado." %}
           {% else %}
             <div class="col-12 col-md-6">
               <label class="form-label">Stock actual</label>

@@ -7,7 +7,9 @@ ya creados desde Streamlit).
 from functools import wraps
 
 import bcrypt
+from django.conf import settings
 from django.contrib import messages
+from django.core.cache import cache
 from django.shortcuts import redirect
 
 from .models import Usuario
@@ -29,12 +31,39 @@ def verificar_contrasena(password, hashed):
 
 
 # --- Sesión -----------------------------------------------------------------
+# Hash de relleno: si el correo no existe se verifica igual contra este valor,
+# para que la respuesta tarde lo mismo y no delate qué correos están registrados.
+_HASH_RELLENO = bcrypt.hashpw(b"relleno-rgbeauty", bcrypt.gensalt()).decode()
+
+
 def autenticar(email, password):
     email = (email or "").strip().lower()
     for usuario in Usuario.objects.all():
         if usuario.email.strip().lower() == email:
             return usuario if verificar_contrasena(password, usuario.contrasena) else None
+    verificar_contrasena(password, _HASH_RELLENO)
     return None
+
+
+# --- Límite de intentos fallidos ---------------------------------------------
+def _clave_intentos(request, email):
+    ip = request.META.get("REMOTE_ADDR", "")
+    return f"rg-acceso:{(email or '').strip().lower()}:{ip}"
+
+
+def acceso_bloqueado(request, email):
+    return cache.get(_clave_intentos(request, email), 0) >= settings.RG_MAX_INTENTOS
+
+
+def registrar_fallo(request, email):
+    clave = _clave_intentos(request, email)
+    intentos = cache.get(clave, 0) + 1
+    cache.set(clave, intentos, settings.RG_BLOQUEO_SEGUNDOS)  # cada fallo reinicia la espera
+    return intentos
+
+
+def limpiar_fallos(request, email):
+    cache.delete(_clave_intentos(request, email))
 
 
 def iniciar_sesion(request, usuario, recordar=False):

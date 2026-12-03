@@ -31,6 +31,7 @@ sin valores, está en `.env.example`.
 | `RG_DEBUG` | `1` o `0` | `1` en desarrollo, `0` en producción |
 | `RG_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Dominios permitidos |
 | `RG_FIREBASE` | `1` | Activa la copia en Firestore (por defecto apagada) |
+| `RG_DEMO_CLAVE` | *(opcional)* | Contraseña de los usuarios de `cargar_demo`. Si falta, se genera una al azar |
 | `RG_FIREBASE_CREDENCIALES` | `C:\ruta\firebase-credenciales.json` | Clave de la cuenta de servicio. Por defecto, `firebase-credenciales.json` en la raíz |
 
 En Windows se definen con `set VARIABLE=valor`; en Linux y Mac, con `export VARIABLE=valor`.
@@ -38,8 +39,11 @@ Duran mientras esa consola esté abierta.
 
 ## Instalación y ejecución con MySQL
 
-1. Crea la base ejecutando `db/esquema_rgbeauty.sql` en MySQL Workbench. Resultado: el esquema
-   `RGbeauty` con las tablas `Usuarios`, `Productos`, `Auditoria_registro` y `Auditoria_edicion`.
+1. Crea la base ejecutando en MySQL Workbench `db/esquema_rgbeauty.sql` y después
+   `db/optimizacion_indices.sql`. Resultado: el esquema `RGbeauty` con las tablas `Usuarios`,
+   `Productos`, `Auditoria_registro` y `Auditoria_edicion`, con correo único, índices en
+   `fecha_vencimiento` y `marca` y la restricción de stock no negativo. En una base que ya tiene
+   datos, el segundo script también sirve: primero revisa que no haya correos repetidos.
 2. Crea el entorno virtual e instala las dependencias:
 
    ```bash
@@ -77,12 +81,11 @@ python manage.py cargar_demo
 python manage.py runserver
 ```
 
-Usuarios ficticios: `ana@rgbeauty.com` (Admin) y `camila@rgbeauty.com` (Empleado), contraseña
-`rgbeauty2026`. `cargar_demo` también funciona sobre MySQL si la base está vacía.
-
-`cargar_demo --forzar` borra los datos y los vuelve a cargar, pero MySQL no reinicia los IDs:
-los productos quedan como RG-009, RG-010… Si necesitas que partan en RG-001 (por ejemplo, para
-repetir el plan de pruebas), vuelve a ejecutar `db/esquema_rgbeauty.sql` antes de `cargar_demo`.
+Usuarios ficticios: `ana@rgbeauty.com` (Admin) y `camila@rgbeauty.com` (Empleado). La contraseña
+no está escrita en ningún archivo: `cargar_demo` genera una al azar y la muestra solo en la consola.
+Para fijarla, usa `--clave` o la variable `RG_DEMO_CLAVE`. `cargar_demo` también funciona sobre MySQL
+si la base está vacía, y `cargar_demo --forzar` borra los datos, reinicia los IDs (vuelven a partir
+en RG-001) y carga todo de nuevo.
 
 ## Copia en Cloud Firestore (opcional)
 
@@ -125,6 +128,8 @@ equivalencia entre tablas y colecciones están en [docs/firebase.md](docs/fireba
 - **Por vencer**: aviso con 30 días de anticipación.
 - Cada registro, edición y ajuste queda en `Auditoria_registro` / `Auditoria_edicion` a nombre
   del usuario con sesión iniciada.
+- Después de 5 intentos de acceso fallidos con el mismo correo, ese correo queda bloqueado
+  15 minutos desde ese equipo (`RG_MAX_INTENTOS`, `RG_BLOQUEO_SEGUNDOS`).
 
 Estos valores se cambian en `rgbeauty/settings.py` (`RG_STOCK_CRITICO`, `RG_DIAS_AVISO`, `RG_SEDE`).
 
@@ -174,9 +179,9 @@ set RG_DB=sqlite
 python manage.py test
 ```
 
-Son 23 pruebas: acceso y permisos, reglas de stock y vencimiento, pantallas, auditoría, el comando
-`actualizar_bd` y la copia en Firestore (esta última con un Firestore simulado en memoria, así que
-no necesitan conexión ni credenciales).
+Son 28 pruebas: acceso, permisos y límite de intentos, reglas de stock y vencimiento, pantallas,
+auditoría, los comandos `actualizar_bd` y `cargar_demo`, y la copia en Firestore (esta última con
+un Firestore simulado en memoria, así que no necesitan conexión ni credenciales).
 
 ## Estructura
 
@@ -197,6 +202,7 @@ static/css/rg.css        colores y estilos del diseño
 static/js/               vista previa del ajuste y búsqueda en tiempo real
 db/
   esquema_rgbeauty.sql          creación del esquema MySQL
+  optimizacion_indices.sql      correo único, índices, CHECK de stock y tipos acotados
   migracion_hora_auditoria.sql  DATE -> DATETIME(6) en bases antiguas
   firestore_ejemplo.json        ejemplo de documento por colección
 docs/firebase.md         integración con Firestore paso a paso

@@ -320,3 +320,55 @@ class FirebaseTests(BaseRG):
         with self.captureOnCommitCallbacks(execute=True):
             servicios.ajustar_stock(self.vigente.id, 1, "Compra", self.admin)
         self.assertEqual(self.db.datos, {})
+
+
+# --------------------------------------------------------------------- Seguridad y datos de prueba
+from django.core.cache import cache  # noqa: E402
+
+
+class LimiteIntentosTests(BaseRG):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def test_bloquea_tras_cinco_fallos_aunque_la_clave_sea_correcta(self):
+        url = reverse("inventario:acceso")
+        for _ in range(5):
+            self.client.post(url, {"email": "ana@rgbeauty.com", "password": "mala"})
+        r = self.client.post(url, {"email": "ana@rgbeauty.com", "password": "clave12345"})
+        self.assertContains(r, "demasiados intentos fallidos")
+        self.assertEqual(self.client.get(reverse("inventario:resumen")).status_code, 302)
+
+    def test_acceso_correcto_reinicia_el_contador(self):
+        url = reverse("inventario:acceso")
+        for _ in range(4):
+            self.client.post(url, {"email": "ana@rgbeauty.com", "password": "mala"})
+        self.entrar()
+        self.client.post(reverse("inventario:salir"))
+        for _ in range(4):
+            self.client.post(url, {"email": "ana@rgbeauty.com", "password": "mala"})
+        self.entrar()
+
+    def test_registro_marca_fecha_como_requerida(self):
+        self.entrar()
+        self.assertContains(self.client.get(reverse("inventario:registrar")), "Requerido")
+
+
+class CargarDemoTests(TestCase):
+    def test_forzar_reinicia_ids_y_usa_la_clave_indicada(self):
+        from django.core.management import call_command
+
+        call_command("cargar_demo", "--forzar", "--clave", "prueba-demo-1", stdout=StringIO())
+        call_command("cargar_demo", "--forzar", "--clave", "prueba-demo-2", stdout=StringIO())
+        self.assertEqual(Producto.objects.order_by("id").first().codigo, "RG-001")
+        r = self.client.post(reverse("inventario:acceso"),
+                             {"email": "ana@rgbeauty.com", "password": "prueba-demo-2"})
+        self.assertRedirects(r, reverse("inventario:resumen"))
+
+    def test_sin_clave_genera_una_al_azar(self):
+        from django.core.management import call_command
+
+        salida = StringIO()
+        call_command("cargar_demo", "--forzar", stdout=salida)
+        self.assertIn("Contraseña de prueba generada", salida.getvalue())
+        self.assertNotIn("rgbeauty2026", salida.getvalue())
