@@ -6,7 +6,7 @@
 |---|---|---|
 | Papel | Base principal: transacciones, claves foráneas, stock | Copia en la nube (NoSQL, documentos JSON) |
 | Quién escribe | Django (`inventario/servicios.py`) | Django, **después** de que MySQL confirma (`inventario/nube.py`) |
-| Si falla | La operación se cancela completa | El error queda en el log y la app sigue; `sincronizar_firebase` lo corrige |
+| Si falla | La operación se cancela completa | Cada escritura espera como máximo 10 segundos; el error queda en el log y la app sigue; `sincronizar_firebase` lo corrige |
 
 Flujo de una operación (por ejemplo, un ajuste de stock): `ajustar_stock` → transacción MySQL (producto + `Auditoria_edicion`) → *commit* → un lote escribe en Firestore `productos/{id}` y `auditoria_edicion/{id}`.
 

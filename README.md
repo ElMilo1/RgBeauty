@@ -92,7 +92,7 @@ en RG-001) y carga todo de nuevo.
 Con `RG_FIREBASE=1`, después de que MySQL confirma cada operación, `inventario/nube.py` escribe el
 mismo dato en Firestore (colecciones `usuarios`, `productos`, `auditoria_registro` y
 `auditoria_edicion`). MySQL sigue siendo la base principal: si Firestore falla, la operación
-queda guardada igual y el error se anota en el log.
+queda guardada igual, el error se anota en el log y ninguna escritura espera más de 10 segundos.
 
 ```bash
 set RG_FIREBASE=1
@@ -179,7 +179,7 @@ set RG_DB=sqlite
 python manage.py test
 ```
 
-Son 28 pruebas: acceso, permisos y límite de intentos, reglas de stock y vencimiento, pantallas,
+Son 29 pruebas: acceso, permisos y límite de intentos, reglas de stock y vencimiento, pantallas,
 auditoría, los comandos `actualizar_bd` y `cargar_demo`, y la copia en Firestore (esta última con
 un Firestore simulado en memoria, así que no necesitan conexión ni credenciales).
 

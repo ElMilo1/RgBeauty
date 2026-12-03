@@ -175,7 +175,9 @@ class _Ref:
     def __init__(self, db, col, ident):
         self.db, self.col, self.id = db, col, ident
 
-    def set(self, doc):
+    def set(self, doc, timeout=None, en_lote=False):
+        if not en_lote:
+            self.db.timeouts.append(timeout)
         self.db.datos.setdefault(self.col, {})[self.id] = dict(doc)
 
     def update(self, cambios):
@@ -200,7 +202,8 @@ class _Col:
     def where(self, campo, op, valor):
         return _Col(self.db, self.nombre, (campo, valor))
 
-    def stream(self):
+    def stream(self, timeout=None):
+        self.db.timeouts.append(timeout)
         for ident, doc in list(self.db.datos.get(self.nombre, {}).items()):
             if self.filtro is None or doc.get(self.filtro[0]) == self.filtro[1]:
                 yield _Snap(_Ref(self.db, self.nombre, ident))
@@ -218,11 +221,8 @@ class _Col:
 
 
 class _Lote:
-    def __init__(self):
-        self.ops = []
-
     def set(self, ref, doc):
-        self.ops.append(lambda: ref.set(doc))
+        self.ops.append(lambda: ref.set(doc, en_lote=True))
 
     def update(self, ref, cambios):
         self.ops.append(lambda: ref.update(cambios))
@@ -230,7 +230,12 @@ class _Lote:
     def delete(self, ref):
         self.ops.append(ref.delete)
 
-    def commit(self):
+    def __init__(self, db=None):
+        self.ops, self.db = [], db
+
+    def commit(self, timeout=None):
+        if self.db is not None:
+            self.db.timeouts.append(timeout)
         for op in self.ops:
             op()
 
@@ -238,7 +243,7 @@ class _Lote:
 class FirestoreFalso:
     """Firestore en memoria con las operaciones que usa nube.py."""
     def __init__(self, fallar=False):
-        self.datos, self.fallar = {}, fallar
+        self.datos, self.fallar, self.timeouts = {}, fallar, []
 
     def collection(self, nombre):
         if self.fallar:
@@ -248,7 +253,7 @@ class FirestoreFalso:
     def batch(self):
         if self.fallar:
             raise ConnectionError("sin conexión")
-        return _Lote()
+        return _Lote(self)
 
 
 from django.test import override_settings  # noqa: E402
@@ -281,6 +286,17 @@ class FirebaseTests(BaseRG):
         (mov,) = self.db.datos["auditoria_edicion"].values()
         self.assertEqual((mov["cantidad_ajustada"], mov["motivo"], mov["producto_codigo"]),
                          (-1, "Uso interno", self.vigente.codigo))
+
+    def test_escrituras_con_tiempo_maximo(self):
+        """Ninguna escritura en Firestore puede dejar colgada la pantalla."""
+        with self.captureOnCommitCallbacks(execute=True):
+            servicios.ajustar_stock(self.vigente.id, 1, "Compra", self.admin)
+        with self.captureOnCommitCallbacks(execute=True):
+            servicios.agregar_usuario("Otra", "otra@rgbeauty.com", "clave12345", "Empleado")
+        with self.captureOnCommitCallbacks(execute=True):
+            servicios.eliminar_producto(Producto.objects.get(pk=self.vigente.id))
+        self.assertTrue(self.db.timeouts)
+        self.assertEqual(set(self.db.timeouts), {nube.TIEMPO_MAX})
 
     def test_usuario_sin_contrasena(self):
         with self.captureOnCommitCallbacks(execute=True):

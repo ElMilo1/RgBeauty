@@ -28,6 +28,9 @@ COL_REGISTRO = "auditoria_registro"
 COL_EDICION = "auditoria_edicion"
 
 _cliente = None
+# Las escrituras corren dentro de la petición del usuario: si Firestore no responde,
+# se corta a los 10 segundos y la pantalla sigue (idea de la versión local del equipo).
+TIEMPO_MAX = 10
 
 
 def activo():
@@ -131,7 +134,7 @@ def _al_confirmar(funcion, descripcion):
 
 def guardar_usuario(u):
     doc = doc_usuario(u)
-    _al_confirmar(lambda db: db.collection(COL_USUARIOS).document(str(u.id)).set(doc),
+    _al_confirmar(lambda db: db.collection(COL_USUARIOS).document(str(u.id)).set(doc, timeout=TIEMPO_MAX),
                   f"copiar el usuario {u.id}")
 
 
@@ -147,7 +150,7 @@ def guardar_producto(p, registro=None, edicion=None):
         lote = db.batch()
         for col, ident, doc in docs:
             lote.set(db.collection(col).document(str(ident)), doc)
-        lote.commit()
+        lote.commit(timeout=TIEMPO_MAX)
 
     _al_confirmar(escribir, f"copiar el producto {p.id}")
 
@@ -158,9 +161,9 @@ def borrar_producto(producto_id):
         lote = db.batch()
         lote.delete(db.collection(COL_PRODUCTOS).document(str(producto_id)))
         for col in (COL_REGISTRO, COL_EDICION):
-            for snap in db.collection(col).where("producto_id", "==", producto_id).stream():
+            for snap in db.collection(col).where("producto_id", "==", producto_id).stream(timeout=TIEMPO_MAX):
                 lote.update(snap.reference, {"producto_id": None, "sincronizado_en": _ahora()})
-        lote.commit()
+        lote.commit(timeout=TIEMPO_MAX)
 
     _al_confirmar(escribir, f"borrar el producto {producto_id}")
 
