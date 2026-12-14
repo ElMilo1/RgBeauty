@@ -1,5 +1,5 @@
 from datetime import timedelta
-from io import StringIO
+from io import BytesIO, StringIO
 
 from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
@@ -118,7 +118,8 @@ class PantallasTests(BaseRG):
     def test_registrar_sin_fecha_muestra_error(self):
         self.entrar()
         r = self.client.post(reverse("inventario:registrar"),
-                             {"nombre": "Crema", "marca": "Essenza", "descripcion": "x", "stock": 10})
+                             {"nombre": "Crema", "marca": "Essenza", "descripcion": "x", "stock": 10,
+                              "fecha_compra": hoy().isoformat()})
         self.assertContains(r, "No se pudo registrar el producto")
         self.assertContains(r, "La Fecha de Vencimiento es obligatoria")
         self.assertContains(r, "Falta la Fecha de Vencimiento")
@@ -404,3 +405,161 @@ class CargarDemoTests(TestCase):
         call_command("cargar_demo", "--forzar", stdout=salida)
         self.assertIn("Contraseña de prueba generada", salida.getvalue())
         self.assertNotIn("rgbeauty2026", salida.getvalue())
+
+
+# --- Fechas de compra y de elaboración ----------------------------------------
+class FechasProductoTests(TestCase):
+    def setUp(self):
+        self.admin = servicios.agregar_usuario("Ana", "ana@rgbeauty.com", "clave12345", "Admin")
+        self.client.post(reverse("inventario:acceso"), {"email": "ana@rgbeauty.com", "password": "clave12345"})
+
+    def datos(self, **cambios):
+        d = {"nombre": "Crema de manos", "marca": "Essenza", "descripcion": "x", "stock": 10,
+             "fecha_vencimiento": (hoy() + timedelta(days=300)).isoformat(),
+             "fecha_compra": (hoy() - timedelta(days=2)).isoformat(),
+             "fecha_elaboracion": (hoy() - timedelta(days=60)).isoformat()}
+        d.update(cambios)
+        return {k: v for k, v in d.items() if v is not None}
+
+    def test_registro_guarda_compra_y_elaboracion(self):
+        r = self.client.post(reverse("inventario:registrar"), self.datos())
+        self.assertEqual(r.status_code, 302)
+        p = Producto.objects.get()
+        self.assertEqual(p.fecha_compra, hoy() - timedelta(days=2))
+        self.assertEqual(p.fecha_elaboracion, hoy() - timedelta(days=60))
+        self.assertContains(self.client.get(reverse("inventario:catalogo")), "Elab.")
+
+    def test_compra_obligatoria_y_elaboracion_opcional(self):
+        r = self.client.post(reverse("inventario:registrar"), self.datos(fecha_compra=None))
+        self.assertContains(r, "La fecha de compra es obligatoria.")
+        r = self.client.post(reverse("inventario:registrar"), self.datos(fecha_elaboracion=None))
+        self.assertEqual(r.status_code, 302)
+        self.assertIsNone(Producto.objects.get().fecha_elaboracion)
+
+    def test_rechaza_fechas_fuera_de_orden(self):
+        casos = [
+            ({"fecha_compra": (hoy() + timedelta(days=1)).isoformat()},
+             "La fecha de compra no puede ser posterior a hoy."),
+            ({"fecha_elaboracion": (hoy() - timedelta(days=1)).isoformat()},
+             "La fecha de elaboración no puede ser posterior a la de compra."),
+            ({"fecha_vencimiento": (hoy() - timedelta(days=90)).isoformat()},
+             "La fecha de elaboración debe ser anterior al vencimiento."),
+        ]
+        for cambios, mensaje in casos:
+            with self.subTest(mensaje):
+                r = self.client.post(reverse("inventario:registrar"), self.datos(**cambios))
+                self.assertContains(r, mensaje)
+        self.assertFalse(Producto.objects.exists())
+
+    def test_edicion_completa_una_vez_y_despues_no_cambia(self):
+        p = servicios.agregar_producto("Gel", "Lumière", "x", 5, hoy() + timedelta(days=90), self.admin)
+        self.assertIsNone(p.fecha_compra)  # producto anterior a las fechas nuevas
+        url = reverse("inventario:editar", args=[p.id])
+        compra = hoy() - timedelta(days=10)
+        self.client.post(url, {"nombre": "Gel", "marca": "Lumière", "descripcion": "x",
+                               "fecha_compra": compra.isoformat()})
+        self.assertEqual(Producto.objects.get(id=p.id).fecha_compra, compra)
+        # Ya guardada: el campo queda deshabilitado y un POST con otra fecha no la cambia
+        self.assertContains(self.client.get(url), "Ya registrada: no se puede cambiar.")
+        self.client.post(url, {"nombre": "Gel", "marca": "Lumière", "descripcion": "x",
+                               "fecha_compra": (hoy() - timedelta(days=1)).isoformat()})
+        self.assertEqual(Producto.objects.get(id=p.id).fecha_compra, compra)
+
+    def test_firestore_copia_las_fechas(self):
+        p = servicios.agregar_producto("Gel", "Lumière", "x", 5, hoy() + timedelta(days=90), self.admin,
+                                       fecha_compra=hoy(), fecha_elaboracion=None)
+        doc = nube.doc_producto(p)
+        self.assertEqual(doc["fecha_compra"], hoy().isoformat())
+        self.assertIsNone(doc["fecha_elaboracion"])
+
+
+
+class ActualizarFechasProductoTests(TransactionTestCase):
+    """Una base anterior (sin fecha de compra ni de elaboración) recibe las columnas."""
+
+    def test_actualizar_bd_agrega_las_columnas_que_faltan(self):
+        from django.core.management import call_command
+        from django.db import connection
+
+        from .management.commands.actualizar_bd import columnas
+
+        with connection.schema_editor() as editor:
+            for nombre in ("fecha_compra", "fecha_elaboracion"):
+                editor.remove_field(Producto, Producto._meta.get_field(nombre))
+        self.assertNotIn("fecha_compra", columnas("Productos"))
+        salida = StringIO()
+        call_command("actualizar_bd", stdout=salida)
+        call_command("actualizar_bd", stdout=StringIO())  # repetirlo no falla
+        self.assertIn("columnas agregadas", salida.getvalue())
+        self.assertTrue({"fecha_compra", "fecha_elaboracion"} <= columnas("Productos"))
+
+
+# --- Auditoría: filtros, Excel y guía de salida -------------------------------
+class ExportarAuditoriaTests(TestCase):
+    def setUp(self):
+        self.admin = servicios.agregar_usuario("Ana López", "ana@rgbeauty.com", "clave12345", "Admin")
+        self.camila = servicios.agregar_usuario("Camila Rojas", "camila@rgbeauty.com", "clave12345", "Empleado")
+        self.serum = servicios.agregar_producto("Sérum", "Lumière", "x", 10, hoy() + timedelta(days=90), self.admin,
+                                                fecha_compra=hoy() - timedelta(days=5))
+        self.gel = servicios.agregar_producto("Gel", "Essenza", "x", 8, hoy() + timedelta(days=90), self.admin)
+        servicios.ajustar_stock(self.serum.id, -2, "Uso interno", self.camila)
+        servicios.ajustar_stock(self.serum.id, -1, "Pérdida", self.admin)
+        servicios.ajustar_stock(self.gel.id, 4, "Compra", self.admin)
+        self.client.post(reverse("inventario:acceso"), {"email": "ana@rgbeauty.com", "password": "clave12345"})
+
+    def test_filtros_por_tipo_producto_y_usuario(self):
+        url = reverse("inventario:auditoria")
+        r = self.client.get(url, {"tipo": "salidas"})
+        self.assertEqual(r.context["pagina"].paginator.count, 2)
+        r = self.client.get(url, {"producto": self.gel.id})
+        self.assertEqual(r.context["pagina"].paginator.count, 2)  # registro inicial + compra
+        r = self.client.get(url, {"usuario": self.camila.id})
+        self.assertEqual([c.motivo for c in r.context["pagina"]], ["Uso interno"])
+        r = self.client.get(url, {"desde": (hoy() + timedelta(days=1)).isoformat()})
+        self.assertContains(r, "No hay movimientos con estos filtros.")
+
+    def test_rango_de_fechas_invertido_muestra_error(self):
+        r = self.client.get(reverse("inventario:auditoria"),
+                            {"desde": hoy().isoformat(), "hasta": (hoy() - timedelta(days=3)).isoformat()})
+        self.assertContains(r, "La fecha final debe ser igual o posterior a la inicial.")
+
+    def test_excel_con_movimientos_y_trazabilidad(self):
+        from openpyxl import load_workbook
+
+        r = self.client.get(reverse("inventario:auditoria_excel"), {"producto": self.serum.id})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"],
+                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        self.assertIn('attachment; filename="auditoria_rgbeauty_', r["Content-Disposition"])
+        libro = load_workbook(BytesIO(r.content))
+        self.assertEqual(libro.sheetnames, ["Movimientos", "Productos"])
+        mov = libro["Movimientos"]
+        self.assertIn(f"producto Sérum ({self.serum.codigo})", mov["A3"].value)
+        filas = list(mov.iter_rows(min_row=6, values_only=True))
+        self.assertEqual(len(filas), 3)
+        self.assertEqual([f[6] for f in filas], ["Pérdida", "Uso interno", "Registro inicial"])
+        self.assertEqual([(f[8], f[9]) for f in filas], [(8, 7), (10, 8), (0, 10)])
+        self.assertEqual(filas[0][12].date(), hoy() - timedelta(days=5))  # fecha de compra
+        prod = list(libro["Productos"].iter_rows(min_row=6, values_only=True))
+        self.assertEqual(prod[0][0], self.serum.codigo)
+        self.assertEqual(prod[0][6:11], (5, 10, 2, 1, 7))  # días, entradas, uso, pérdidas, stock
+
+    def test_guia_de_salida_solo_salidas_con_firmas(self):
+        r = self.client.get(reverse("inventario:guia_salida"), {"tipo": "entradas"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(r.context["salidas"]), 2)  # siempre salidas, aunque el filtro diga otra cosa
+        self.assertEqual(r.context["total_unidades"], 3)
+        self.assertEqual(r.context["por_motivo"], [("Pérdida", 1), ("Uso interno", 2)])
+        self.assertRegex(r.context["folio"], r"^GS-\d{8}-\d{6}$")
+        for texto in ("Guía de salida de productos", "Entregado por", "Recibido por",
+                      "V°B° Administración", "No es una guía de despacho electrónica"):
+            self.assertContains(r, texto)
+        self.assertNotContains(r, "Compra</td>")
+
+    def test_empleado_puede_exportar_y_sin_sesion_no(self):
+        self.client.post(reverse("inventario:salir"))
+        r = self.client.get(reverse("inventario:auditoria_excel"))
+        self.assertEqual(r.status_code, 302)
+        self.assertIn(reverse("inventario:acceso"), r["Location"])
+        self.client.post(reverse("inventario:acceso"), {"email": "camila@rgbeauty.com", "password": "clave12345"})
+        self.assertEqual(self.client.get(reverse("inventario:guia_salida")).status_code, 200)

@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% load rg static %}
+{% block titulo %}Guía de salida {{ folio }}{% endblock %}
+{% block clase_body %}rg-guia-body{% endblock %}
+{% block cuerpo %}
+<link href="{% static 'css/guia.css' %}" rel="stylesheet">
+
+<div class="rg-guia-barra no-imprimir">
+  <a class="btn btn-outline-secondary btn-sm" href="{{ volver }}"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver a Auditoría</a>
+  <span class="small text-secondary d-none d-md-inline">Vista previa de impresión · tamaño carta o A4</span>
+  <button class="btn btn-primary btn-sm" type="button" onclick="window.print()"><i class="bi bi-printer me-1" aria-hidden="true"></i>Imprimir o guardar PDF</button>
+</div>
+
+<article class="rg-guia" aria-label="Guía de salida {{ folio }}">
+  <header class="rg-guia-cabecera">
+    <div>
+      <img src="{% static 'img/marca/logo-horizontal-rosa.svg' %}" alt="RG Beauty Spa" class="rg-guia-logo">
+      <div class="rg-guia-sede">Estética · Sede principal</div>
+    </div>
+    <div class="rg-guia-folio">
+      <div class="rg-guia-tipo">Guía de salida de productos</div>
+      <div class="rg-guia-numero">N° {{ folio }}</div>
+      <div>Emitida el {{ emitida|date:"d-m-Y" }} a las {{ emitida|date:"H:i" }}</div>
+    </div>
+  </header>
+
+  <dl class="rg-guia-datos">
+    <div><dt>Emitida por</dt><dd>{{ usuario.nombre }} ({{ usuario.rol_visible }})</dd></div>
+    <div><dt>Período y filtros</dt><dd>{{ periodo|capfirst }}</dd></div>
+    <div><dt>Movimientos</dt><dd>{{ salidas|length }} salida{{ salidas|length|pluralize }} · {{ total_unidades }} unidad{{ total_unidades|pluralize:"es" }}</dd></div>
+  </dl>
+
+  {% if salidas %}
+  <table class="rg-guia-tabla">
+    <thead>
+      <tr>
+        <th scope="col">N°</th>
+        <th scope="col">Fecha</th>
+        <th scope="col">Código</th>
+        <th scope="col">Producto</th>
+        <th scope="col">Vence</th>
+        <th scope="col">Motivo</th>
+        <th scope="col" class="num">Cant.</th>
+        <th scope="col" class="num">Stock final</th>
+        <th scope="col">Responsable</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for c in salidas %}
+      <tr>
+        <td>{{ forloop.counter }}</td>
+        <td class="nowrap">{{ c.fecha|date:"d-m-Y" }}<span class="hora"> {{ c.fecha|hora }}</span></td>
+        <td class="nowrap">{{ c.producto.codigo|default:"—" }}</td>
+        <td>{% if c.producto %}{{ c.producto.nombre }}<span class="marca"> · {{ c.producto.marca }}</span>{% else %}<em>Producto eliminado</em>{% endif %}</td>
+        <td class="nowrap">{{ c.producto.fecha_vencimiento|date:"d-m-Y"|default:"—" }}</td>
+        <td class="nowrap">{{ c.motivo }}</td>
+        <td class="num">{{ c.cantidad }}</td>
+        <td class="num">{{ c.stock_despues|default_if_none:"—" }}</td>
+        <td>{{ c.usuario.nombre|default:"—" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="6">Total de unidades que salieron del inventario{% for motivo, cantidad in por_motivo %}{% if forloop.first %} ({% endif %}{{ motivo|lower }}: {{ cantidad }}{% if forloop.last %}){% else %}, {% endif %}{% endfor %}</td>
+        <td class="num">{{ total_unidades }}</td>
+        <td colspan="2"></td>
+      </tr>
+    </tfoot>
+  </table>
+  {% else %}
+  <p class="rg-guia-vacia">No hay salidas de productos con estos filtros. Cambia el período en Auditoría y vuelve a generar la guía.</p>
+  {% endif %}
+
+  <section class="rg-guia-obs">
+    <div class="rg-guia-etiqueta">Observaciones</div>
+    <div class="linea"></div><div class="linea"></div>
+  </section>
+
+  <section class="rg-guia-firmas">
+    <div class="firma"><div class="linea"></div><div class="rol">Entregado por</div><div class="detalle">Nombre, RUT y firma</div></div>
+    <div class="firma"><div class="linea"></div><div class="rol">Recibido por</div><div class="detalle">Nombre, RUT y firma</div></div>
+    <div class="firma"><div class="linea"></div><div class="rol">V°B° Administración</div><div class="detalle">Nombre, RUT y firma</div></div>
+  </section>
+
+  <footer class="rg-guia-pie">
+    Documento interno de control de inventario generado por el sistema de gestión de RG Beauty Spa.
+    No es una guía de despacho electrónica ni tiene validez tributaria ante el SII.
+  </footer>
+</article>
+{% endblock %}

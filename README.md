@@ -39,11 +39,12 @@ Duran mientras esa consola esté abierta.
 
 ## Instalación y ejecución con MySQL
 
-1. Crea la base ejecutando en MySQL Workbench `db/esquema_rgbeauty.sql` y después
-   `db/optimizacion_indices.sql`. Resultado: el esquema `RGbeauty` con las tablas `Usuarios`,
-   `Productos`, `Auditoria_registro` y `Auditoria_edicion`, con correo único, índices en
-   `fecha_vencimiento` y `marca` y la restricción de stock no negativo. En una base que ya tiene
-   datos, el segundo script también sirve: primero revisa que no haya correos repetidos.
+1. Crea la base ejecutando en MySQL Workbench, en este orden, `db/esquema_rgbeauty.sql`,
+   `db/optimizacion_indices.sql` y `db/migracion_fechas_producto.sql`. Resultado: el esquema
+   `RGbeauty` con las tablas `Usuarios`, `Productos`, `Auditoria_registro` y `Auditoria_edicion`,
+   con correo único, índices en `fecha_vencimiento`, `marca` y `fecha_compra`, la restricción de
+   stock no negativo y la del orden de las fechas. En una base que ya tiene datos, los dos últimos
+   scripts también sirven: antes del segundo, revisa que no haya correos repetidos.
 2. Crea el entorno virtual e instala las dependencias:
 
    ```bash
@@ -112,11 +113,13 @@ equivalencia entre tablas y colecciones están en [docs/firebase.md](docs/fireba
 | `/acceso/` | Acceso con correo y contraseña | Público |
 | `/` | Resumen: indicadores, notificaciones preventivas y stock | Sesión |
 | `/catalogo/` | Catálogo con búsqueda en tiempo real (nombre, marca o código RG-001), filtro por marca y estado | Sesión |
-| `/productos/nuevo/` | Registrar producto (crea también la auditoría de registro) | Sesión |
-| `/productos/<id>/editar/` | Editar nombre, marca y descripción (la fecha no se edita) | Sesión |
+| `/productos/nuevo/` | Registrar producto con fechas de vencimiento, compra y elaboración (crea también la auditoría de registro) | Sesión |
+| `/productos/<id>/editar/` | Editar nombre, marca y descripción. El vencimiento no se edita; compra y elaboración solo se completan si faltan | Sesión |
 | `/productos/<id>/eliminar/` | Eliminar, con confirmación | Admin |
 | `/ajuste/` | Ajuste de stock: sumar o restar, motivo, vista previa y auditoría del producto | Sesión |
-| `/auditoria/` | Historial de cambios de stock con stock antes y después, fecha, hora y usuario | Sesión |
+| `/auditoria/` | Historial de cambios de stock con motivo, stock antes y después, fecha, hora y usuario. Filtros por fechas, entradas o salidas, producto y usuario | Sesión |
+| `/auditoria/excel/` | Descarga en Excel (.xlsx) con los mismos filtros: hoja Movimientos y hoja Productos (trazabilidad) | Sesión |
+| `/auditoria/guia-salida/` | Guía de salida imprimible con las salidas del período, totales por motivo y firmas | Sesión |
 | `/usuarios/` | Crear usuarios con contraseña cifrada | Admin |
 
 ## Reglas del negocio
@@ -131,7 +134,27 @@ equivalencia entre tablas y colecciones están en [docs/firebase.md](docs/fireba
 - Después de 5 intentos de acceso fallidos con el mismo correo, ese correo queda bloqueado
   15 minutos desde ese equipo (`RG_MAX_INTENTOS`, `RG_BLOQUEO_SEGUNDOS`).
 
+- **Fechas de un producto**: la de compra es obligatoria al registrar y la de elaboración es
+  opcional. Ninguna puede ser posterior a hoy, la elaboración no puede ser posterior a la compra
+  y debe ser anterior al vencimiento. Una vez guardadas no se cambian; los productos registrados
+  antes de existir estas fechas pueden completarlas una sola vez desde Editar.
+
 Estos valores se cambian en `rgbeauty/settings.py` (`RG_STOCK_CRITICO`, `RG_DIAS_AVISO`, `RG_SEDE`).
+
+### Exportar la auditoría y guía de salida
+
+Los botones de Auditoría usan los filtros que estén aplicados.
+
+- **Exportar a Excel** descarga `auditoria_rgbeauty_AAAAMMDD_HHMM.xlsx` con dos hojas.
+  *Movimientos* trae cada cambio con su motivo, stock antes y después, usuario y las fechas de
+  elaboración, compra y vencimiento del producto. *Productos* resume por producto las entradas,
+  el uso interno y las pérdidas del período, los días desde la compra y el estado (incluye los
+  vencidos aunque no tengan movimientos).
+- **Guía de salida** abre un documento listo para imprimir o guardar como PDF con las salidas
+  (uso interno y pérdidas) en orden cronológico, el total por motivo, espacio para observaciones
+  y firmas de quien entrega, quien recibe y la administración. El folio (`GS-AAAAMMDD-HHMMSS`)
+  es la fecha y hora de emisión. Es un documento interno: no reemplaza una guía de despacho
+  electrónica del SII.
 
 ### Cambio respecto a `crud.py`
 
@@ -149,7 +172,9 @@ Si tu base se creó cuando eran `DATE`, actualízala una vez (no borra datos):
 python manage.py actualizar_bd
 ```
 
-En MySQL también puedes ejecutar `db/migracion_hora_auditoria.sql` desde Workbench. Los cambios
+El mismo comando agrega a `Productos` las columnas `fecha_elaboracion` y `fecha_compra` si tu base
+no las tiene (en MySQL, también su índice y su restricción). En MySQL también puedes ejecutar
+`db/migracion_hora_auditoria.sql` y `db/migracion_fechas_producto.sql` desde Workbench. Los cambios
 antiguos quedan a las 00:00 y en Auditoría se ven con hora "—".
 
 ## Respaldo y restauración
@@ -200,8 +225,9 @@ set RG_DB=sqlite
 python manage.py test
 ```
 
-Son 30 pruebas: acceso, permisos y límite de intentos, reglas de stock y vencimiento, pantallas e identidad de marca,
-auditoría, los comandos `actualizar_bd` y `cargar_demo`, y la copia en Firestore (esta última con
+Son 41 pruebas: acceso, permisos y límite de intentos, reglas de stock y vencimiento, fechas de
+compra y elaboración, pantallas e identidad de marca, auditoría con filtros, exportación a Excel y
+guía de salida, los comandos `actualizar_bd` y `cargar_demo`, y la copia en Firestore (esta última con
 un Firestore simulado en memoria, así que no necesitan conexión ni credenciales).
 
 ## Estructura
@@ -212,6 +238,7 @@ inventario/
   models.py              tablas existentes de MySQL
   servicios.py           reglas de negocio de crud.py, con transacciones
   nube.py                copia en Cloud Firestore después de cada operación
+  exportar.py            auditoría a Excel (openpyxl)
   sesion.py              inicio de sesión bcrypt (auth.py) y permisos por rol
   forms.py, views.py, urls.py
   templatetags/rg.py     fechas en español e insignias de estado
@@ -221,6 +248,7 @@ inventario/
 templates/               pantallas (Bootstrap 5.3 + Bootstrap Icons)
 static/css/rg.css        paleta y estilos de la marca
 static/css/fuentes.css   Poppins y Cormorant Garamond servidas localmente
+static/css/guia.css      formato de impresión de la guía de salida
 static/img/marca/        logos, diamante y favicon de RG Beauty Spa
 static/fuentes/          archivos de fuentes y sus licencias
 static/js/               vista previa del ajuste y búsqueda en tiempo real
@@ -228,6 +256,7 @@ db/
   esquema_rgbeauty.sql          creación del esquema MySQL
   optimizacion_indices.sql      correo único, índices, CHECK de stock y tipos acotados
   migracion_hora_auditoria.sql  DATE -> DATETIME(6) en bases antiguas
+  migracion_fechas_producto.sql fecha de compra y de elaboración en Productos
   firestore_ejemplo.json        ejemplo de documento por colección
 docs/firebase.md         integración con Firestore paso a paso
 firestore.rules          reglas de seguridad de Firestore

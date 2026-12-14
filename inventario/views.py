@@ -2,14 +2,17 @@ from django.conf import settings
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Q, Sum
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from . import servicios
-from .forms import AccesoForm, AjusteForm, EditarProductoForm, ProductoForm, UsuarioForm
+from . import exportar, servicios
+from .forms import (
+    AccesoForm, AjusteForm, EditarProductoForm, FiltroAuditoriaForm, ProductoForm, UsuarioForm,
+)
 from .models import Producto, Usuario
 from .sesion import (
     acceso_bloqueado, autenticar, limpiar_fallos, registrar_fallo, cerrar_sesion, iniciar_sesion, requiere_admin, requiere_sesion,
@@ -158,6 +161,7 @@ def registrar(request):
         producto = servicios.agregar_producto(
             d["nombre"], d["marca"], d["descripcion"], d["stock"],
             d["fecha_vencimiento"], request.usuario,
+            fecha_compra=d["fecha_compra"], fecha_elaboracion=d.get("fecha_elaboracion"),
         )
         if producto.vencido:
             messages.warning(
@@ -183,11 +187,12 @@ def editar(request, pk):
     producto = get_object_or_404(Producto, pk=pk)
     inicial = {"nombre": producto.nombre, "marca": producto.marca,
                "descripcion": producto.descripcion}
-    form = EditarProductoForm(request.POST or None, initial=inicial)
+    form = EditarProductoForm(request.POST or None, initial=inicial, producto=producto)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         servicios.editar_producto(producto, d["nombre"], d["marca"], d["descripcion"],
-                                  request.usuario)
+                                  request.usuario, fecha_compra=d.get("fecha_compra"),
+                                  fecha_elaboracion=d.get("fecha_elaboracion"))
         messages.success(request, f"Se guardaron los cambios de {producto.nombre}.")
         return redirect("inventario:catalogo")
     return render(request, "inventario/producto_form.html", {
@@ -263,12 +268,63 @@ def ajuste(request):
 
 
 # --- Auditoría ----------------------------------------------------------------
+def _auditoria_filtrada(request, tipo=None):
+    """Historial con los filtros de la URL. tipo fuerza entradas o salidas (guía de salida)."""
+    filtros = FiltroAuditoriaForm(request.GET or None)
+    criterios = filtros.criterios()
+    if tipo is not None:
+        criterios["tipo"] = tipo
+    cambios = servicios.filtrar_cambios(servicios.historial_auditoria(), **criterios)
+    return filtros, cambios
+
+
 @requiere_sesion
 def auditoria(request):
-    pagina = Paginator(servicios.historial_auditoria(), 20).get_page(request.GET.get("pagina"))
+    filtros, cambios = _auditoria_filtrada(request)
+    pagina = Paginator(cambios, 20).get_page(request.GET.get("pagina"))
+    consulta = request.GET.copy()
+    consulta.pop("pagina", None)
     return render(request, "inventario/auditoria.html", {
         "seccion": "auditoria",
         "pagina": pagina,
+        "filtros": filtros,
+        "hay_filtros": any(v for k, v in consulta.items()),
+        "consulta": consulta.urlencode(),
+    })
+
+
+@requiere_sesion
+def auditoria_excel(request):
+    filtros, cambios = _auditoria_filtrada(request)
+    elegido = filtros.criterios().get("producto")
+    productos = [elegido] if elegido else list(Producto.objects.order_by("id"))
+    contenido = exportar.libro_auditoria(cambios, filtros.descripcion(), request.usuario, productos)
+    nombre = f"auditoria_rgbeauty_{timezone.localtime():%Y%m%d_%H%M}.xlsx"
+    respuesta = HttpResponse(
+        contenido,
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    respuesta["Content-Disposition"] = f'attachment; filename="{nombre}"'
+    return respuesta
+
+
+@requiere_sesion
+def guia_salida(request):
+    """Documento imprimible con las salidas de stock (uso interno y pérdidas) del período."""
+    filtros, salidas = _auditoria_filtrada(request, tipo="salidas")
+    salidas.sort(key=lambda c: c.fecha)  # en una guía se leen en orden cronológico
+    emitida = timezone.localtime()
+    por_motivo = {}
+    for c in salidas:
+        por_motivo[c.motivo] = por_motivo.get(c.motivo, 0) - c.variacion
+    return render(request, "inventario/guia_salida.html", {
+        "salidas": salidas,
+        "folio": f"GS-{emitida:%Y%m%d-%H%M%S}",
+        "emitida": emitida,
+        "periodo": filtros.descripcion(tipo=""),
+        "total_unidades": sum(-c.variacion for c in salidas),
+        "por_motivo": sorted(por_motivo.items()),
+        "volver": reverse("inventario:auditoria") + (f"?{request.GET.urlencode()}" if request.GET else ""),
     })
 
 

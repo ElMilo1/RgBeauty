@@ -86,6 +86,8 @@ def doc_producto(p):
         "descripcion": p.descripcion,
         "stock_actual": p.stock_actual,
         "fecha_vencimiento": p.fecha_vencimiento.isoformat(),
+        "fecha_compra": p.fecha_compra.isoformat() if p.fecha_compra else None,
+        "fecha_elaboracion": p.fecha_elaboracion.isoformat() if p.fecha_elaboracion else None,
         "esta_bloqueado": bool(p.esta_bloqueado),
         "sincronizado_en": _ahora(),
     }

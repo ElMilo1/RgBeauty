@@ -55,7 +55,7 @@
     <table class="table rg-tabla">
       <thead><tr>
         <th scope="col">Nombre</th><th scope="col">Marca</th><th scope="col">Stock</th>
-        <th scope="col">Fecha de Vencimiento</th><th scope="col">Estado</th><th scope="col" class="text-end">Ajuste</th>
+        <th scope="col">Compra</th><th scope="col">Fecha de Vencimiento</th><th scope="col">Estado</th><th scope="col" class="text-end">Ajuste</th>
       </tr></thead>
       <tbody>
       {% for p in pagina %}
@@ -63,6 +63,10 @@
           <td><div class="fw-semibold">{{ p.nombre }}</div><div class="rg-cod">{{ p.codigo }}</div></td>
           <td class="{% if not p.vencido %}text-secondary{% endif %}">{{ p.marca }}</td>
           <td class="{% if p.stock_bajo %}rg-stock-bajo{% endif %}" style="font-size:.95rem">{{ p.stock_actual }} u.</td>
+          <td class="text-nowrap">
+            {% if p.fecha_compra %}{{ p.fecha_compra|fecha_corta }}{% else %}<span class="text-secondary">—</span>{% endif %}
+            {% if p.fecha_elaboracion %}<div class="small-xs text-secondary">Elab. {{ p.fecha_elaboracion|fecha_corta }}</div>{% endif %}
+          </td>
           <td>
             {{ p.fecha_vencimiento|fecha_corta }}
             {% if p.por_vencer %}<div class="small-xs" style="color:var(--rg-peligro)">{{ p.dias_para_vencer|dias }} · Por vencer</div>{% endif %}
@@ -91,7 +95,7 @@
       <div class="d-flex justify-content-between align-items-center mt-2">
         <div class="small-xs">
           <span class="{% if p.stock_bajo or p.vencido %}rg-stock-bajo{% endif %} fw-semibold">{{ p.stock_actual }} u.</span>
-          <span class="text-secondary"> · Vence {{ p.fecha_vencimiento|fecha_corta }}{% if p.por_vencer %} ({{ p.dias_para_vencer|dias|lower }}){% endif %}</span>
+          <span class="text-secondary"> · Vence {{ p.fecha_vencimiento|fecha_corta }}{% if p.por_vencer %} ({{ p.dias_para_vencer|dias|lower }}){% endif %}{% if p.fecha_compra %} · Compra {{ p.fecha_compra|fecha_corta }}{% endif %}</span>
         </div>
         <div class="text-nowrap">{% include "partials/acciones_producto.html" %}</div>
       </div>

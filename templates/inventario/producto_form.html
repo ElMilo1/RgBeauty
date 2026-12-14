@@ -6,7 +6,7 @@
 <a href="{% url 'inventario:catalogo' %}" class="rg-link small d-inline-flex align-items-center gap-2 mb-3"><i class="bi bi-arrow-left"></i> Volver al catálogo</a>
 {% if modo == 'editar' %}
   <h1 class="rg-titulo">Editar producto</h1>
-  <p class="text-secondary mb-4">{{ producto.codigo }} · Actualiza los datos. La fecha de vencimiento y el stock no se editan aquí.</p>
+  <p class="text-secondary mb-4">{{ producto.codigo }} · Actualiza los datos. La fecha de vencimiento y el stock no se editan aquí, y las fechas de compra y elaboración solo se completan si faltan.</p>
 {% else %}
   <h1 class="rg-titulo">Registrar producto</h1>
   <p class="text-secondary mb-4">Incorpora un nuevo producto a tu inventario.</p>
@@ -40,6 +40,8 @@
           {% if modo == 'registrar' %}
             {% include "partials/campo.html" with campo=form.stock clase="col-12 col-md-6" ayuda="Número de unidades al ingresar al inventario." %}
             {% include "partials/campo.html" with campo=form.fecha_vencimiento clase="col-12 col-md-6" requerido=True ayuda="Si la fecha ya pasó, el producto quedará bloqueado." %}
+            {% include "partials/campo.html" with campo=form.fecha_compra clase="col-12 col-md-6" ayuda="Día en que el spa recibió el producto. No puede ser posterior a hoy." %}
+            {% include "partials/campo.html" with campo=form.fecha_elaboracion clase="col-12 col-md-6" ayuda="Opcional. Usa la fecha impresa en el envase, si la trae." %}
           {% else %}
             <div class="col-12 col-md-6">
               <label class="form-label">Stock actual</label>
@@ -51,6 +53,16 @@
               <input class="form-control" type="date" value="{{ producto.fecha_vencimiento|date:'Y-m-d' }}" disabled>
               <div class="form-text">{% if producto.vencido %}Vencido: ajustes bloqueados.{% else %}Vence el {{ producto.fecha_vencimiento|fecha_corta }}.{% endif %}</div>
             </div>
+            {% if producto.fecha_compra %}
+              {% include "partials/campo.html" with campo=form.fecha_compra clase="col-12 col-md-6" ayuda="Ya registrada: no se puede cambiar." %}
+            {% else %}
+              {% include "partials/campo.html" with campo=form.fecha_compra clase="col-12 col-md-6" ayuda="Este producto se registró sin fecha de compra. Puedes completarla una vez." %}
+            {% endif %}
+            {% if producto.fecha_elaboracion %}
+              {% include "partials/campo.html" with campo=form.fecha_elaboracion clase="col-12 col-md-6" ayuda="Ya registrada: no se puede cambiar." %}
+            {% else %}
+              {% include "partials/campo.html" with campo=form.fecha_elaboracion clase="col-12 col-md-6" ayuda="Opcional. Puedes completarla una vez, si el envase la trae." %}
+            {% endif %}
           {% endif %}
         </div>
         <datalist id="marcas">{% for m in marcas %}<option value="{{ m }}">{% endfor %}</datalist>
@@ -79,7 +91,7 @@
       <ul class="list-unstyled d-grid gap-3 small-xs text-secondary mb-0">
         <li class="d-flex gap-2"><i class="bi bi-check2" style="color:var(--rg-rosa-oscuro)"></i>Verifica el nombre y la marca del envase.</li>
         <li class="d-flex gap-2"><i class="bi bi-check2" style="color:var(--rg-rosa-oscuro)"></i>Cuenta las unidades disponibles.</li>
-        <li class="d-flex gap-2"><i class="bi bi-check2" style="color:var(--rg-rosa-oscuro)"></i>Consulta la fecha impresa en el producto.</li>
+        <li class="d-flex gap-2"><i class="bi bi-check2" style="color:var(--rg-rosa-oscuro)"></i>Consulta las fechas impresas en el producto y la boleta o factura de compra.</li>
       </ul>
     </aside>
   </div>

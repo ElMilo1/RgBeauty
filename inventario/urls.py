@@ -14,5 +14,7 @@ urlpatterns = [
     path("productos/<int:pk>/eliminar/", views.eliminar, name="eliminar"),
     path("ajuste/", views.ajuste, name="ajuste"),
     path("auditoria/", views.auditoria, name="auditoria"),
+    path("auditoria/excel/", views.auditoria_excel, name="auditoria_excel"),
+    path("auditoria/guia-salida/", views.guia_salida, name="guia_salida"),
     path("usuarios/", views.usuarios, name="usuarios"),
 ]

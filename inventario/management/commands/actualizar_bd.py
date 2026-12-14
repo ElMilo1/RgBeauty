@@ -1,15 +1,54 @@
 """
-Pone al día una base creada antes de guardar la hora en la auditoría:
-fecha_ajuste y fecha_registro pasan de DATE a DATETIME sin perder datos.
+Pone al día una base creada con una versión anterior del sistema:
+  * fecha_ajuste y fecha_registro pasan de DATE a DATETIME sin perder datos.
+  * Productos recibe las columnas fecha_elaboracion y fecha_compra
+    (en MySQL, con el índice y la restricción de db/migracion_fechas_producto.sql).
 Sirve para MySQL y para la base de ejemplo en SQLite. Se puede ejecutar varias veces.
 """
 
 from django.core.management.base import BaseCommand
 from django.db import connection, models
 
-from inventario.models import AuditoriaEdicion, AuditoriaRegistro
+from inventario.models import AuditoriaEdicion, AuditoriaRegistro, Producto
 
 COLUMNAS = [(AuditoriaEdicion, "fecha_ajuste"), (AuditoriaRegistro, "fecha_registro")]
+
+
+COLUMNAS_NUEVAS = [(Producto, "fecha_elaboracion"), (Producto, "fecha_compra")]
+
+SQL_FECHAS_MYSQL = """
+ALTER TABLE `Productos`
+  ADD COLUMN `fecha_elaboracion` DATE NULL AFTER `fecha_vencimiento`,
+  ADD COLUMN `fecha_compra` DATE NULL AFTER `fecha_elaboracion`,
+  ADD INDEX `idx_productos_compra` (`fecha_compra`),
+  ADD CONSTRAINT `chk_productos_fechas` CHECK (
+    (`fecha_elaboracion` IS NULL OR `fecha_elaboracion` < `fecha_vencimiento`)
+    AND (`fecha_elaboracion` IS NULL OR `fecha_compra` IS NULL OR `fecha_elaboracion` <= `fecha_compra`))
+"""
+
+
+def columnas(tabla):
+    with connection.cursor() as cursor:
+        return {c.name for c in connection.introspection.get_table_description(cursor, tabla)}
+
+
+def agregar_columnas_faltantes(salida=None):
+    """Agrega fecha_elaboracion y fecha_compra si la tabla Productos no las tiene."""
+    tabla = Producto._meta.db_table
+    existentes = columnas(tabla)
+    faltantes = [n for _, n in COLUMNAS_NUEVAS if n not in existentes]
+    if not faltantes:
+        return False
+    if connection.vendor == "mysql" and len(faltantes) == 2:
+        with connection.cursor() as cursor:
+            cursor.execute(SQL_FECHAS_MYSQL)
+    else:
+        with connection.schema_editor() as editor:
+            for nombre in faltantes:
+                editor.add_field(Producto, Producto._meta.get_field(nombre))
+    if salida:
+        salida.write(f"  {tabla}: columnas agregadas ({', '.join(faltantes)}).")
+    return True
 
 
 def tipo_columna(tabla, columna):
@@ -21,10 +60,13 @@ def tipo_columna(tabla, columna):
 
 
 class Command(BaseCommand):
-    help = "Convierte las fechas de auditoría a fecha con hora (DATE -> DATETIME)."
+    help = ("Pone al día una base anterior: fechas de auditoría con hora y "
+            "fechas de compra y elaboración en Productos.")
 
     def handle(self, *args, **opts):
-        cambios = 0
+        cambios = 1 if agregar_columnas_faltantes(self.stdout) else 0
+        if not cambios:
+            self.stdout.write("  Productos: ya tiene fecha de compra y de elaboración.")
         for modelo, nombre in COLUMNAS:
             tabla = modelo._meta.db_table
             nuevo = modelo._meta.get_field(nombre)

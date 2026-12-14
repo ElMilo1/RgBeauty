@@ -33,13 +33,16 @@ def agregar_usuario(nombre, email, contrasena, rol):
 
 
 @transaction.atomic
-def agregar_producto(nombre, marca, descripcion, stock, fecha_vencimiento, usuario):
+def agregar_producto(nombre, marca, descripcion, stock, fecha_vencimiento, usuario,
+                     fecha_compra=None, fecha_elaboracion=None):
     producto = Producto.objects.create(
         nombre=nombre,
         marca=marca,
         descripcion=descripcion,
         stock_actual=stock,
         fecha_vencimiento=fecha_vencimiento,
+        fecha_compra=fecha_compra,
+        fecha_elaboracion=fecha_elaboracion,
         # Bloqueo únicamente si la fecha actual sobrepasa la de vencimiento
         esta_bloqueado=fecha_vencimiento < hoy(),
     )
@@ -55,13 +58,22 @@ def agregar_producto(nombre, marca, descripcion, stock, fecha_vencimiento, usuar
 
 
 @transaction.atomic
-def editar_producto(producto, nombre, marca, descripcion, usuario):
-    """Edita los datos del producto. La fecha de vencimiento no se modifica."""
+def editar_producto(producto, nombre, marca, descripcion, usuario,
+                    fecha_compra=None, fecha_elaboracion=None):
+    """
+    Edita los datos del producto. La fecha de vencimiento no se modifica, y las de
+    compra y elaboración solo se completan si estaban vacías (no se reescriben).
+    """
     producto.nombre = nombre
     producto.marca = marca
     producto.descripcion = descripcion
     producto.esta_bloqueado = producto.vencido
-    producto.save(update_fields=["nombre", "marca", "descripcion", "esta_bloqueado"])
+    campos = ["nombre", "marca", "descripcion", "esta_bloqueado"]
+    for campo, valor in (("fecha_compra", fecha_compra), ("fecha_elaboracion", fecha_elaboracion)):
+        if valor and getattr(producto, campo) is None:
+            setattr(producto, campo, valor)
+            campos.append(campo)
+    producto.save(update_fields=campos)
     edicion = AuditoriaEdicion.objects.create(
         cantidad_ajustada=0,
         fecha_ajuste=timezone.now(),
@@ -132,8 +144,21 @@ class Cambio:
     variacion: int
     es_registro: bool
     id: int
+    motivo: str = ""
     stock_antes: int | None = None
     stock_despues: int | None = None
+
+    @property
+    def cantidad(self):
+        return abs(self.variacion)
+
+    @property
+    def tipo(self):
+        return "Entrada" if self.variacion > 0 else "Salida" if self.variacion < 0 else "Sin cambio"
+
+    @property
+    def fecha_local(self):
+        return timezone.localtime(self.fecha).date() if timezone.is_aware(self.fecha) else self.fecha.date()
 
 
 def historial_auditoria():
@@ -146,10 +171,11 @@ def historial_auditoria():
     inicial siempre es 0 → cantidad registrada.
     """
     cambios = [
-        Cambio(r.fecha_registro, r.producto, r.usuario, r.cantidad_registrada, True, r.id)
+        Cambio(r.fecha_registro, r.producto, r.usuario, r.cantidad_registrada, True, r.id,
+               r.observacion or "Registro inicial")
         for r in AuditoriaRegistro.objects.select_related("producto", "usuario")
     ] + [
-        Cambio(a.fecha_ajuste, a.producto, a.usuario, a.cantidad_ajustada, False, a.id)
+        Cambio(a.fecha_ajuste, a.producto, a.usuario, a.cantidad_ajustada, False, a.id, a.motivo)
         for a in AuditoriaEdicion.objects.exclude(cantidad_ajustada=0)
                                          .select_related("producto", "usuario")
     ]
@@ -167,3 +193,27 @@ def historial_auditoria():
             c.stock_antes = c.stock_despues - c.variacion
             stock[c.producto.id] = c.stock_antes
     return cambios
+
+
+def filtrar_cambios(cambios, desde=None, hasta=None, tipo="", producto=None, usuario=None):
+    """
+    Filtra el historial ya reconstruido (así el stock antes y después de cada fila
+    sigue siendo el real aunque se muestre solo una parte).
+    tipo: "entradas" (suman stock, incluido el registro inicial) o "salidas" (restan).
+    """
+    def pasa(c):
+        if desde and c.fecha_local < desde:
+            return False
+        if hasta and c.fecha_local > hasta:
+            return False
+        if tipo == "entradas" and c.variacion <= 0:
+            return False
+        if tipo == "salidas" and c.variacion >= 0:
+            return False
+        if producto and (c.producto is None or c.producto.id != producto.id):
+            return False
+        if usuario and (c.usuario is None or c.usuario.id != usuario.id):
+            return False
+        return True
+
+    return [c for c in cambios if pasa(c)]

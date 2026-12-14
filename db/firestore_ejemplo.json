@@ -6,7 +6,7 @@
   "productos/1": {
     "id": 1, "codigo": "RG-001", "nombre": "Sérum vitamina C", "marca": "Lumière",
     "descripcion": "Sérum antioxidante con vitamina C al 15%.", "stock_actual": 3,
-    "fecha_vencimiento": "2026-12-13", "esta_bloqueado": false, "sincronizado_en": "Timestamp"
+    "fecha_vencimiento": "2026-12-13", "fecha_compra": "2026-11-02", "fecha_elaboracion": "2026-08-18", "esta_bloqueado": false, "sincronizado_en": "Timestamp"
   },
   "auditoria_registro/1": {
     "id": 1, "cantidad_registrada": 0, "fecha_registro": "Timestamp", "observacion": "Registro inicial",

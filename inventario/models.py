@@ -72,6 +72,10 @@ class Producto(models.Model):
     stock_actual = models.IntegerField()
     fecha_vencimiento = models.DateField()
     esta_bloqueado = models.BooleanField(default=False)
+    # Trazabilidad (db/migracion_fechas_producto.sql). Quedan en NULL en los productos
+    # registrados antes de agregarlas; la fecha de elaboración es opcional.
+    fecha_elaboracion = models.DateField(null=True, blank=True)
+    fecha_compra = models.DateField(null=True, blank=True)
 
     objects = ProductoQuerySet.as_manager()
 

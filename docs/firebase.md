@@ -35,6 +35,8 @@ Cada tabla es una colección y el ID del documento es la clave primaria. Las cla
 | `descripcion` | `descripcion` | texto |
 | `stock_actual` | `stock_actual` | número |
 | `fecha_vencimiento` (DATE) | `fecha_vencimiento` | texto ISO `AAAA-MM-DD` |
+| `fecha_compra` (DATE, puede ser NULL) | `fecha_compra` | texto ISO `AAAA-MM-DD` o `null` |
+| `fecha_elaboracion` (DATE, puede ser NULL) | `fecha_elaboracion` | texto ISO `AAAA-MM-DD` o `null` |
 | `esta_bloqueado` (TINYINT) | `esta_bloqueado` | booleano |
 
 ### `Auditoria_registro` → `auditoria_registro/{idAuditoria_registro}`

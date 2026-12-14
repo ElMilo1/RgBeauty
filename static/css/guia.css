@@ -1,0 +1,60 @@
+/* Guía de salida: documento imprimible (carta o A4) con la marca de RG Beauty Spa. */
+.rg-guia-body { background: #ece7e2; }
+.rg-guia-barra {
+  position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between;
+  gap: 1rem; padding: .75rem 1.25rem; background: #fff; border-bottom: 1px solid var(--rg-borde);
+}
+.rg-guia {
+  width: 210mm; min-height: 270mm; margin: 1.5rem auto; padding: 14mm 14mm 12mm; background: #fff;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, .08); color: #222; font-size: 10pt; display: flex; flex-direction: column;
+}
+.rg-guia-cabecera {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;
+  padding-bottom: 5mm; border-bottom: 2px solid var(--rg-rosa);
+}
+.rg-guia-logo { height: 15mm; width: auto; display: block; }
+.rg-guia-sede { font-size: 8.5pt; color: var(--rg-texto-2); margin-top: 2mm; }
+.rg-guia-folio { border: 1.5px solid var(--rg-rosa-boton); border-radius: 2mm; padding: 3mm 5mm; text-align: center; font-size: 8.5pt; }
+.rg-guia-tipo { font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--rg-rosa-oscuro); }
+.rg-guia-numero { font-size: 12pt; font-weight: 600; margin: 1mm 0; }
+.rg-guia-datos {
+  display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 3mm; margin: 5mm 0; padding: 3mm 4mm;
+  background: var(--rg-beige-suave); border-radius: 2mm;
+}
+.rg-guia-datos dt { font-size: 7.5pt; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--rg-texto-2); }
+.rg-guia-datos dd { margin: .5mm 0 0; }
+.rg-guia-tabla { width: 100%; border-collapse: collapse; font-size: 8.8pt; }
+.rg-guia-tabla th {
+  background: var(--rg-rosa-boton); color: #fff; font-weight: 600; text-align: left; padding: 2mm 1.8mm;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.rg-guia-tabla td { padding: 1.8mm; border-bottom: .3mm solid #e2d9d0; vertical-align: top; }
+.rg-guia-tabla tbody tr:nth-child(even) td { background: #faf6f2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.rg-guia-tabla tfoot td { font-weight: 600; border-top: .5mm solid var(--rg-rosa-boton); border-bottom: 0; padding-top: 2.5mm; }
+.rg-guia-tabla .num { text-align: right; white-space: nowrap; }
+.rg-guia-tabla .nowrap { white-space: nowrap; }
+.rg-guia-tabla .hora, .rg-guia-tabla .marca { color: var(--rg-texto-2); }
+.rg-guia-tabla tr { page-break-inside: avoid; }
+.rg-guia-tabla thead { display: table-header-group; }
+.rg-guia-vacia { padding: 8mm; text-align: center; color: var(--rg-texto-2); border: 1px dashed var(--rg-borde); border-radius: 2mm; }
+.rg-guia-obs { margin-top: 7mm; }
+.rg-guia-etiqueta { font-size: 7.5pt; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--rg-texto-2); }
+.rg-guia-obs .linea { border-bottom: .3mm solid #bbb; height: 7mm; }
+.rg-guia-firmas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10mm; margin-top: auto; padding-top: 18mm; page-break-inside: avoid; }
+.rg-guia-firmas .linea { border-bottom: .3mm solid #333; height: 14mm; }
+.rg-guia-firmas .rol { font-weight: 600; margin-top: 1.5mm; text-align: center; }
+.rg-guia-firmas .detalle { font-size: 7.5pt; color: var(--rg-texto-2); text-align: center; }
+.rg-guia-pie { margin-top: 7mm; padding-top: 3mm; border-top: .3mm solid var(--rg-borde); font-size: 7.5pt; color: var(--rg-texto-2); text-align: center; }
+
+@page { size: auto; margin: 10mm; }
+@media print {
+  .no-imprimir, .toast-container { display: none !important; }
+  .rg-guia-body { background: #fff; }
+  .rg-guia { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+  .rg-guia-firmas { margin-top: 14mm; padding-top: 0; }
+  .rg-guia-pie { margin-top: 8mm; }
+}
+@media screen and (max-width: 230mm) {
+  .rg-guia { width: auto; margin: 0; min-height: 0; padding: 6mm; }
+  .rg-guia-datos { grid-template-columns: 1fr; }
+}

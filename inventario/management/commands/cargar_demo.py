@@ -9,6 +9,7 @@ from django.utils import timezone
 from inventario.models import (
     AuditoriaEdicion, AuditoriaRegistro, Producto, Usuario, hoy,
 )
+from inventario.management.commands.actualizar_bd import agregar_columnas_faltantes
 from inventario.sesion import hashear_contrasena
 
 MODELOS = [Usuario, Producto, AuditoriaEdicion, AuditoriaRegistro]
@@ -47,6 +48,8 @@ class Command(BaseCommand):
                 for modelo in faltantes:
                     editor.create_model(modelo)
                     self.stdout.write(f"  Tabla creada: {modelo._meta.db_table}")
+        # Una base de ejemplo creada con una versión anterior no tiene las fechas nuevas
+        agregar_columnas_faltantes(self.stdout)
 
         if Producto.objects.exists() or Usuario.objects.exists():
             if not opts["forzar"]:
@@ -71,9 +74,13 @@ class Command(BaseCommand):
             ahora = timezone.now()
             for nombre, marca, stock, dias, desc in PRODUCTOS:
                 inicial = 0 if nombre == "Sérum vitamina C" else stock
+                compra = d - timedelta(days=30)
                 p = Producto.objects.create(
                     nombre=nombre, marca=marca, descripcion=desc, stock_actual=inicial,
-                    fecha_vencimiento=d + timedelta(days=dias), esta_bloqueado=dias < 0)
+                    fecha_vencimiento=d + timedelta(days=dias), esta_bloqueado=dias < 0,
+                    fecha_compra=compra,
+                    # El agua micelar queda sin fecha de elaboración: es un dato opcional
+                    fecha_elaboracion=None if nombre == "Agua micelar" else compra - timedelta(days=75))
                 AuditoriaRegistro.objects.create(
                     cantidad_registrada=inicial, fecha_registro=ahora - timedelta(days=30),
                     observacion="Registro inicial", usuario=ana, producto=p)
