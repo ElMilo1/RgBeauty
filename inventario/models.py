@@ -64,6 +64,13 @@ class ProductoQuerySet(models.QuerySet):
         return self.vigentes().filter(fecha_vencimiento__lte=limite)
 
 
+class ProductosActivos(models.Manager.from_queryset(ProductoQuerySet)):
+    """Productos del inventario: los eliminados no aparecen en ninguna pantalla de trabajo."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(eliminado_en__isnull=True)
+
+
 class Producto(models.Model):
     id = models.AutoField(primary_key=True, db_column="idProductos")
     nombre = models.CharField(max_length=45)
@@ -76,8 +83,12 @@ class Producto(models.Model):
     # registrados antes de agregarlas; la fecha de elaboración es opcional.
     fecha_elaboracion = models.DateField(null=True, blank=True)
     fecha_compra = models.DateField(null=True, blank=True)
+    # Borrado lógico (db/migracion_borrado_logico.sql). Eliminar un producto lo saca del
+    # inventario pero no borra la fila, así su historial sigue completo en la auditoría.
+    eliminado_en = models.DateTimeField(null=True, blank=True)
 
-    objects = ProductoQuerySet.as_manager()
+    objects = ProductosActivos()               # solo productos vigentes en el inventario
+    todos = ProductoQuerySet.as_manager()      # incluye eliminados (auditoría, Firestore)
 
     class Meta:
         managed = False
@@ -110,7 +121,13 @@ class Producto(models.Model):
         return not self.vencido and self.stock_actual <= settings.RG_STOCK_CRITICO
 
     @property
+    def eliminado(self):
+        return self.eliminado_en is not None
+
+    @property
     def estado(self):
+        if self.eliminado:
+            return "eliminado"
         if self.vencido:
             return "vencido"
         if self.stock_bajo:
@@ -127,8 +144,10 @@ class AuditoriaRegistro(models.Model):
         Usuario, models.DO_NOTHING, null=True, db_column="Usuarios_idUsuarios",
         related_name="registros",
     )
+    # PROTECT (ON DELETE RESTRICT en MySQL): un producto con historial no se puede borrar
+    # de la base; la aplicación lo marca como eliminado.
     producto = models.ForeignKey(
-        Producto, models.SET_NULL, null=True, db_column="Productos_idProductos",
+        Producto, models.PROTECT, null=True, db_column="Productos_idProductos",
         related_name="registros",
     )
 
@@ -140,6 +159,7 @@ class AuditoriaRegistro(models.Model):
 
 class AuditoriaEdicion(models.Model):
     MOTIVOS = ["Compra", "Pérdida", "Uso interno"]
+    MOTIVO_ELIMINACION = "Eliminación del producto"
 
     id = models.AutoField(primary_key=True, db_column="idAuditoria")
     # Variación de stock del movimiento (+2, -1...). 0 = edición de datos.
@@ -147,7 +167,7 @@ class AuditoriaEdicion(models.Model):
     fecha_ajuste = models.DateTimeField()
     motivo = models.TextField()
     producto = models.ForeignKey(
-        Producto, models.SET_NULL, null=True, db_column="Productos_idProductos",
+        Producto, models.PROTECT, null=True, db_column="Productos_idProductos",
         related_name="ediciones",
     )
     usuario = models.ForeignKey(

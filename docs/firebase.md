@@ -38,6 +38,7 @@ Cada tabla es una colección y el ID del documento es la clave primaria. Las cla
 | `fecha_compra` (DATE, puede ser NULL) | `fecha_compra` | texto ISO `AAAA-MM-DD` o `null` |
 | `fecha_elaboracion` (DATE, puede ser NULL) | `fecha_elaboracion` | texto ISO `AAAA-MM-DD` o `null` |
 | `esta_bloqueado` (TINYINT) | `esta_bloqueado` | booleano |
+| `eliminado_en` (DATETIME, puede ser NULL) | `eliminado_en` | Timestamp o `null` (`null` = sigue en el inventario) |
 
 ### `Auditoria_registro` → `auditoria_registro/{idAuditoria_registro}`
 
@@ -70,11 +71,12 @@ Todos los documentos llevan además `sincronizado_en` (Timestamp): cuándo se co
 ```
 Usuarios 1 ───< Auditoria_registro >─── 1 Productos
 Usuarios 1 ───< Auditoria_edicion  >─── 1 Productos
-   usuario_id  (ON DELETE NO ACTION)      producto_id (ON DELETE SET NULL)
+   usuario_id  (ON DELETE NO ACTION)      producto_id (ON DELETE RESTRICT)
 ```
 
 * `usuario_id` / `producto_id` apuntan al `id` de `usuarios` / `productos`.
-* Al eliminar un producto, MySQL deja `Productos_idProductos = NULL` en sus auditorías. En Firestore pasa lo mismo: se borra `productos/{id}` y las auditorías quedan con `producto_id: null`, conservando `producto_nombre` y `producto_codigo` como historial.
+* Eliminar un producto es un borrado lógico: la fila sigue en MySQL con `eliminado_en` y stock 0, y se agrega un movimiento "Eliminación del producto". En Firestore, `productos/{id}` se actualiza con `eliminado_en` (no se borra) y sus auditorías conservan `producto_id`.
+* Los movimientos de productos borrados antes de este cambio quedaron con `producto_id: null`; en Firestore todavía tienen `producto_nombre` y `producto_codigo`.
 
 Ejemplo de cada documento: `db/firestore_ejemplo.json`.
 

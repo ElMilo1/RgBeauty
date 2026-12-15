@@ -210,8 +210,8 @@ def editar(request, pk):
 def eliminar(request, pk):
     producto = get_object_or_404(Producto, pk=pk)
     nombre = producto.nombre
-    servicios.eliminar_producto(producto)
-    messages.success(request, f"{nombre} se eliminó del catálogo. Su auditoría se conserva.")
+    servicios.eliminar_producto(producto, request.usuario)
+    messages.success(request, f"{nombre} se eliminó del inventario. Su historial sigue completo en Auditoría.")
     return redirect("inventario:catalogo")
 
 
@@ -297,7 +297,7 @@ def auditoria(request):
 def auditoria_excel(request):
     filtros, cambios = _auditoria_filtrada(request)
     elegido = filtros.criterios().get("producto")
-    productos = [elegido] if elegido else list(Producto.objects.order_by("id"))
+    productos = [elegido] if elegido else list(Producto.todos.order_by("id"))
     contenido = exportar.libro_auditoria(cambios, filtros.descripcion(), request.usuario, productos)
     nombre = f"auditoria_rgbeauty_{timezone.localtime():%Y%m%d_%H%M}.xlsx"
     respuesta = HttpResponse(

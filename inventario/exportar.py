@@ -109,27 +109,30 @@ def libro_auditoria(cambios, filtros, usuario, productos):
     hoja = libro.create_sheet("Productos")
     columnas = [("Código", 10), ("Producto", 28), ("Marca", 14), ("Elaboración", 12),
                 ("Compra", 12), ("Vencimiento", 12), ("Días desde la compra", 12),
-                ("Entradas", 10), ("Uso interno", 10), ("Pérdidas", 10), ("Stock actual", 10),
-                ("Estado", 12)]
+                ("Entradas", 10), ("Uso interno", 10), ("Pérdidas", 10), ("Bajas", 10),
+                ("Stock actual", 10), ("Estado", 12)]
     inicio = _encabezado(hoja, "Trazabilidad por producto", filtros, usuario, columnas)
-    resumen = {p.id: {"p": p, "entradas": 0, "uso": 0, "perdida": 0} for p in productos}
+    resumen = {p.id: {"p": p, "entradas": 0, "uso": 0, "perdida": 0, "baja": 0} for p in productos}
     for c in cambios:
         if c.producto is None or c.producto.id not in resumen:
             continue
         r = resumen[c.producto.id]
         if c.variacion > 0:
             r["entradas"] += c.variacion
+        elif c.es_baja:
+            r["baja"] += -c.variacion
         elif c.motivo == "Pérdida":
             r["perdida"] += -c.variacion
         elif c.variacion < 0:
             r["uso"] += -c.variacion
-    estados = {"vencido": "Vencido", "stock_bajo": "Stock bajo", "disponible": "Disponible"}
+    estados = {"vencido": "Vencido", "stock_bajo": "Stock bajo", "disponible": "Disponible",
+               "eliminado": "Eliminado"}
     for n, r in enumerate(sorted(resumen.values(), key=lambda r: r["p"].id), start=inicio + 1):
         p = r["p"]
         hoja.append([
             p.codigo, p.nombre, p.marca, p.fecha_elaboracion, p.fecha_compra, p.fecha_vencimiento,
             (hoy() - p.fecha_compra).days if p.fecha_compra else None,
-            r["entradas"], r["uso"], r["perdida"], p.stock_actual, estados[p.estado],
+            r["entradas"], r["uso"], r["perdida"], r["baja"], p.stock_actual, estados[p.estado],
         ])
         _fechas(hoja, n, [4, 5, 6])
         _cebra(hoja, n, len(columnas))

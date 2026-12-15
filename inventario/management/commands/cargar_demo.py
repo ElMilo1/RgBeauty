@@ -51,12 +51,12 @@ class Command(BaseCommand):
         # Una base de ejemplo creada con una versión anterior no tiene las fechas nuevas
         agregar_columnas_faltantes(self.stdout)
 
-        if Producto.objects.exists() or Usuario.objects.exists():
+        if Producto.todos.exists() or Usuario.objects.exists():
             if not opts["forzar"]:
                 raise CommandError("Ya hay datos. Usa --forzar para reemplazarlos.")
             AuditoriaEdicion.objects.all().delete()
             AuditoriaRegistro.objects.all().delete()
-            Producto.objects.all().delete()
+            Producto.todos.all().delete()
             Usuario.objects.all().delete()
             self._reiniciar_ids()
 

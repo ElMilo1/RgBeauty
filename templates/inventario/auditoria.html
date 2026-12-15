@@ -56,11 +56,11 @@
         <tr>
           <td>
             {% if c.producto %}<span class="fw-semibold">{{ c.producto.nombre }}</span>
-              <div class="small-xs text-secondary">{{ c.producto.codigo }} · {{ c.producto.marca }}</div>
+              <div class="small-xs text-secondary">{{ c.producto.codigo }} · {{ c.producto.marca }}{% if c.producto.eliminado %} · <span class="text-danger">Eliminado el {{ c.producto.eliminado_en|date:"d-m-Y" }}</span>{% endif %}</div>
             {% else %}<span class="text-secondary fst-italic">Producto eliminado</span>{% endif %}
           </td>
           <td class="text-nowrap">
-            <span class="badge rg-badge {% if c.variacion > 0 %}rg-badge-success{% elif c.variacion < 0 %}rg-badge-danger{% else %}rg-badge-neutro{% endif %}">{% if c.es_registro %}Registro{% else %}{{ c.tipo }}{% endif %}</span>
+            <span class="badge rg-badge {% if c.variacion > 0 %}rg-badge-success{% elif c.variacion < 0 or c.es_baja %}rg-badge-danger{% else %}rg-badge-neutro{% endif %}">{% if c.es_registro %}Registro{% else %}{{ c.tipo }}{% endif %}</span>
             <div class="small-xs text-secondary mt-1">{{ c.motivo }}</div>
           </td>
           <td class="text-end text-nowrap fw-semibold">{% if c.variacion > 0 %}+{% endif %}{{ c.variacion }}</td>

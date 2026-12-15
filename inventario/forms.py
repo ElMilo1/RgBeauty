@@ -191,8 +191,10 @@ class FiltroAuditoriaForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["producto"].queryset = Producto.objects.order_by("nombre")
-        self.fields["producto"].label_from_instance = lambda p: f"{p.nombre} · {p.codigo}"
+        # Incluye los eliminados: su historial se sigue pudiendo consultar
+        self.fields["producto"].queryset = Producto.todos.order_by("nombre")
+        self.fields["producto"].label_from_instance = (
+            lambda p: f"{p.nombre} · {p.codigo}" + (" (eliminado)" if p.eliminado else ""))
         self.fields["usuario"].queryset = Usuario.objects.order_by("nombre")
 
     def clean(self):

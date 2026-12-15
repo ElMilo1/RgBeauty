@@ -88,6 +88,7 @@ def doc_producto(p):
         "fecha_vencimiento": p.fecha_vencimiento.isoformat(),
         "fecha_compra": p.fecha_compra.isoformat() if p.fecha_compra else None,
         "fecha_elaboracion": p.fecha_elaboracion.isoformat() if p.fecha_elaboracion else None,
+        "eliminado_en": _marca_tiempo(p.eliminado_en) if p.eliminado_en else None,
         "esta_bloqueado": bool(p.esta_bloqueado),
         "sincronizado_en": _ahora(),
     }
@@ -157,19 +158,6 @@ def guardar_producto(p, registro=None, edicion=None):
     _al_confirmar(escribir, f"copiar el producto {p.id}")
 
 
-def borrar_producto(producto_id):
-    """Igual que ON DELETE SET NULL: se borra el producto y sus auditorías quedan con producto_id null."""
-    def escribir(db):
-        lote = db.batch()
-        lote.delete(db.collection(COL_PRODUCTOS).document(str(producto_id)))
-        for col in (COL_REGISTRO, COL_EDICION):
-            for snap in db.collection(col).where("producto_id", "==", producto_id).stream(timeout=TIEMPO_MAX):
-                lote.update(snap.reference, {"producto_id": None, "sincronizado_en": _ahora()})
-        lote.commit(timeout=TIEMPO_MAX)
-
-    _al_confirmar(escribir, f"borrar el producto {producto_id}")
-
-
 # --------------------------------------------------------------- sincronización completa
 def sincronizar(purgar=False, salida=print):
     """Copia todo MySQL a Firestore. Con purgar=True borra los documentos que ya no existen en MySQL."""
@@ -180,7 +168,7 @@ def sincronizar(purgar=False, salida=print):
         raise RuntimeError("Firebase está desactivado: define RG_FIREBASE=1.")
     fuentes = [
         (COL_USUARIOS, Usuario.objects.all(), doc_usuario),
-        (COL_PRODUCTOS, Producto.objects.all(), doc_producto),
+        (COL_PRODUCTOS, Producto.todos.all(), doc_producto),  # también los eliminados
         (COL_REGISTRO, AuditoriaRegistro.objects.select_related("usuario", "producto"), doc_registro),
         (COL_EDICION, AuditoriaEdicion.objects.select_related("usuario", "producto"), doc_edicion),
     ]
@@ -217,5 +205,6 @@ def comparar():
     resultado = []
     for col, modelo in pares:
         en_nube = db.collection(col).count().get()[0][0].value
-        resultado.append((col, modelo.objects.count(), int(en_nube)))
+        filas = modelo.todos.count() if modelo is Producto else modelo.objects.count()
+        resultado.append((col, filas, int(en_nube)))
     return resultado

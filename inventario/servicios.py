@@ -8,6 +8,7 @@ registro de auditoría se guarden juntos (o no se guarde ninguno).
 from dataclasses import dataclass
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from . import nube
@@ -115,11 +116,28 @@ def ajustar_stock(producto_id, variacion, motivo, usuario):
 
 
 @transaction.atomic
-def eliminar_producto(producto):
-    """Eliminación física. Las auditorías quedan con el producto en NULL (ON DELETE SET NULL)."""
-    producto_id = producto.id
-    producto.delete()
-    nube.borrar_producto(producto_id)
+def eliminar_producto(producto, usuario):
+    """
+    Borrado lógico: el producto sale del inventario (eliminado_en con la fecha y hora)
+    pero la fila sigue en MySQL, así su registro y sus ajustes conservan el nombre,
+    la marca y el código en la auditoría. La baja queda como un movimiento más, a
+    nombre de quien eliminó, y retira las unidades que quedaban (stock a 0).
+    """
+    producto = Producto.objects.select_for_update().get(id=producto.id)
+    retiradas = producto.stock_actual
+    ahora = timezone.now()
+    producto.stock_actual = 0
+    producto.eliminado_en = ahora
+    producto.save(update_fields=["stock_actual", "eliminado_en"])
+    baja = AuditoriaEdicion.objects.create(
+        cantidad_ajustada=-retiradas,
+        fecha_ajuste=ahora,
+        motivo=AuditoriaEdicion.MOTIVO_ELIMINACION,
+        producto=producto,
+        usuario=usuario,
+    )
+    nube.guardar_producto(producto, edicion=baja)
+    return producto
 
 
 def movimientos_de(producto):
@@ -153,7 +171,13 @@ class Cambio:
         return abs(self.variacion)
 
     @property
+    def es_baja(self):
+        return self.motivo == AuditoriaEdicion.MOTIVO_ELIMINACION
+
+    @property
     def tipo(self):
+        if self.es_baja:
+            return "Baja"
         return "Entrada" if self.variacion > 0 else "Salida" if self.variacion < 0 else "Sin cambio"
 
     @property
@@ -176,8 +200,9 @@ def historial_auditoria():
         for r in AuditoriaRegistro.objects.select_related("producto", "usuario")
     ] + [
         Cambio(a.fecha_ajuste, a.producto, a.usuario, a.cantidad_ajustada, False, a.id, a.motivo)
-        for a in AuditoriaEdicion.objects.exclude(cantidad_ajustada=0)
-                                         .select_related("producto", "usuario")
+        for a in AuditoriaEdicion.objects
+                 .exclude(Q(cantidad_ajustada=0) & ~Q(motivo=AuditoriaEdicion.MOTIVO_ELIMINACION))
+                 .select_related("producto", "usuario")
     ]
     # Mismo instante: el registro inicial va antes que cualquier ajuste
     cambios.sort(key=lambda c: (c.fecha, not c.es_registro, c.id), reverse=True)

@@ -74,11 +74,14 @@ class AuditoriaTests(BaseRG):
 
     def test_pantalla_muestra_hora_y_producto_eliminado(self):
         servicios.ajustar_stock(self.vigente.id, 1, "Compra", self.admin)
-        servicios.eliminar_producto(self.vencido)
+        servicios.eliminar_producto(self.vencido, self.admin)
         self.entrar("camila@rgbeauty.com")
         r = self.client.get(reverse("inventario:auditoria"))
         self.assertContains(r, "Stock post cambio")
-        self.assertContains(r, "Producto eliminado")
+        # El producto eliminado sigue identificado en su historial
+        self.assertContains(r, self.vencido.nombre)
+        self.assertContains(r, "Eliminado el")
+        self.assertNotContains(r, "Producto eliminado")
         self.assertContains(r, timezone.localtime().strftime("%H:"))
 
 
@@ -140,9 +143,26 @@ class PantallasTests(BaseRG):
 
     def test_admin_elimina_y_conserva_auditoria(self):
         self.entrar()
+        stock = self.vencido.stock_actual
         self.client.post(reverse("inventario:eliminar", args=[self.vencido.id]))
+        # Sale del inventario (catálogo, resumen, ajuste)...
         self.assertFalse(Producto.objects.filter(id=self.vencido.id).exists())
-        self.assertEqual(AuditoriaRegistro.objects.filter(producto__isnull=True).count(), 1)
+        self.assertNotContains(self.client.get(reverse("inventario:catalogo")), self.vencido.codigo)
+        # ...pero la fila y todo su historial siguen ligados al producto
+        p = Producto.todos.get(id=self.vencido.id)
+        self.assertIsNotNone(p.eliminado_en)
+        self.assertEqual(AuditoriaRegistro.objects.filter(producto=p).count(), 1)
+        self.assertFalse(AuditoriaRegistro.objects.filter(producto__isnull=True).exists())
+        baja = AuditoriaEdicion.objects.get(producto=p)
+        self.assertEqual((baja.cantidad_ajustada, baja.motivo, baja.usuario.email),
+                         (-stock, "Eliminación del producto", "ana@rgbeauty.com"))
+        # Un producto eliminado ya no se puede editar ni ajustar
+        self.assertEqual(self.client.get(reverse("inventario:editar", args=[p.id])).status_code, 404)
+
+    def test_la_base_no_deja_borrar_un_producto_con_historial(self):
+        from django.db.models import ProtectedError
+        with self.assertRaises(ProtectedError):
+            Producto.objects.get(id=self.vencido.id).delete()
 
     def test_crear_usuario(self):
         self.entrar()
@@ -311,7 +331,7 @@ class FirebaseTests(BaseRG):
         with self.captureOnCommitCallbacks(execute=True):
             servicios.agregar_usuario("Otra", "otra@rgbeauty.com", "clave12345", "Empleado")
         with self.captureOnCommitCallbacks(execute=True):
-            servicios.eliminar_producto(Producto.objects.get(pk=self.vigente.id))
+            servicios.eliminar_producto(Producto.objects.get(pk=self.vigente.id), self.admin)
         self.assertTrue(self.db.timeouts)
         self.assertEqual(set(self.db.timeouts), {nube.TIEMPO_MAX})
 
@@ -322,14 +342,17 @@ class FirebaseTests(BaseRG):
         self.assertNotIn("contrasena", doc)
         self.assertEqual(doc["rol"], "Empleado")
 
-    def test_eliminar_deja_producto_id_null_y_conserva_nombre(self):
+    def test_eliminar_marca_el_producto_y_copia_la_baja(self):
         with self.captureOnCommitCallbacks(execute=True):
             servicios.ajustar_stock(self.vigente.id, 2, "Compra", self.admin)
         with self.captureOnCommitCallbacks(execute=True):
-            servicios.eliminar_producto(Producto.objects.get(id=self.vigente.id))
-        self.assertNotIn(str(self.vigente.id), self.db.datos["productos"])
-        (mov,) = self.db.datos["auditoria_edicion"].values()
-        self.assertEqual((mov["producto_id"], mov["producto_nombre"]), (None, "Sérum"))
+            servicios.eliminar_producto(Producto.objects.get(id=self.vigente.id), self.admin)
+        doc = self.db.datos["productos"][str(self.vigente.id)]
+        self.assertIsNotNone(doc["eliminado_en"])
+        self.assertEqual(doc["stock_actual"], 0)
+        movs = sorted(self.db.datos["auditoria_edicion"].values(), key=lambda m: m["id"])
+        self.assertEqual([m["motivo"] for m in movs], ["Compra", "Eliminación del producto"])
+        self.assertTrue(all(m["producto_id"] == self.vigente.id for m in movs))
 
     def test_fallo_de_firestore_no_afecta_mysql(self):
         self.db.fallar = True
@@ -484,14 +507,14 @@ class ActualizarFechasProductoTests(TransactionTestCase):
         from .management.commands.actualizar_bd import columnas
 
         with connection.schema_editor() as editor:
-            for nombre in ("fecha_compra", "fecha_elaboracion"):
+            for nombre in ("fecha_compra", "fecha_elaboracion", "eliminado_en"):
                 editor.remove_field(Producto, Producto._meta.get_field(nombre))
         self.assertNotIn("fecha_compra", columnas("Productos"))
         salida = StringIO()
         call_command("actualizar_bd", stdout=salida)
         call_command("actualizar_bd", stdout=StringIO())  # repetirlo no falla
         self.assertIn("columnas agregadas", salida.getvalue())
-        self.assertTrue({"fecha_compra", "fecha_elaboracion"} <= columnas("Productos"))
+        self.assertTrue({"fecha_compra", "fecha_elaboracion", "eliminado_en"} <= columnas("Productos"))
 
 
 # --- Auditoría: filtros, Excel y guía de salida -------------------------------
@@ -542,7 +565,20 @@ class ExportarAuditoriaTests(TestCase):
         self.assertEqual(filas[0][12].date(), hoy() - timedelta(days=5))  # fecha de compra
         prod = list(libro["Productos"].iter_rows(min_row=6, values_only=True))
         self.assertEqual(prod[0][0], self.serum.codigo)
-        self.assertEqual(prod[0][6:11], (5, 10, 2, 1, 7))  # días, entradas, uso, pérdidas, stock
+        self.assertEqual(prod[0][6:12], (5, 10, 2, 1, 0, 7))  # días, entradas, uso, pérdidas, bajas, stock
+
+    def test_excel_muestra_productos_eliminados_y_sus_bajas(self):
+        from openpyxl import load_workbook
+
+        servicios.eliminar_producto(self.gel, self.admin)  # le quedaban 12 unidades
+        libro = load_workbook(BytesIO(self.client.get(reverse("inventario:auditoria_excel")).content))
+        gel = next(f for f in libro["Productos"].iter_rows(min_row=6, values_only=True) if f[1] == "Gel")
+        self.assertEqual((gel[10], gel[11], gel[12]), (12, 0, "Eliminado"))
+        baja = next(f for f in libro["Movimientos"].iter_rows(min_row=6, values_only=True) if f[5] == "Baja")
+        self.assertEqual((baja[3], baja[6], baja[7]), ("Gel", "Eliminación del producto", -12))
+        # La baja con unidades también sale en la guía de salida
+        r = self.client.get(reverse("inventario:guia_salida"))
+        self.assertContains(r, "Eliminación del producto")
 
     def test_guia_de_salida_solo_salidas_con_firmas(self):
         r = self.client.get(reverse("inventario:guia_salida"), {"tipo": "entradas"})
