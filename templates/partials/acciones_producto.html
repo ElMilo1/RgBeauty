@@ -3,8 +3,10 @@
 {% else %}
   <a href="{% url 'inventario:ajuste' %}?producto={{ p.id }}" class="btn-icon" title="Ajustar stock" aria-label="Ajustar stock de {{ p.nombre }}"><i class="bi bi-sliders"></i></a>
 {% endif %}
+{# Posición "fixed": el menú se dibuja sobre la página y no queda cortado por la tabla (overflow) #}
 <div class="dropdown d-inline-block">
-  <button class="btn-icon bg-transparent text-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más acciones para {{ p.nombre }}"><i class="bi bi-three-dots-vertical"></i></button>
+  <button class="btn-icon bg-transparent text-secondary" data-bs-toggle="dropdown" aria-expanded="false"
+          data-bs-popper-config='{"strategy":"fixed"}' aria-label="Más acciones para {{ p.nombre }}"><i class="bi bi-three-dots-vertical"></i></button>
   <ul class="dropdown-menu dropdown-menu-end shadow-sm">
     <li><a class="dropdown-item" href="{% url 'inventario:editar' p.id %}"><i class="bi bi-pencil me-2"></i>Editar datos</a></li>
     {% if usuario.es_admin %}
